@@ -631,6 +631,35 @@ class SWPS_Schema {
 				'name' => get_the_title( $post ),
 				'url'  => get_permalink( $post ),
 			);
+		} elseif ( is_singular() ) {
+			// Custom post types: archive (when it has one), parent chain
+			// (hierarchical types), then the post. Mirrors the HTML trail.
+			$post = get_post();
+			if ( $post ) {
+				$post_type = get_post_type_object( $post->post_type );
+				if ( $post_type && $post_type->has_archive ) {
+					$archive_url = get_post_type_archive_link( $post->post_type );
+					if ( $archive_url ) {
+						$items[] = array(
+							'name' => $post_type->labels->name,
+							'url'  => $archive_url,
+						);
+					}
+				}
+				if ( $post_type && $post_type->hierarchical ) {
+					foreach ( array_reverse( get_post_ancestors( $post ) ) as $ancestor_id ) {
+						$items[] = array(
+							'name' => get_the_title( $ancestor_id ),
+							'url'  => get_permalink( $ancestor_id ),
+						);
+					}
+				}
+				$breadcrumb_title = (string) get_post_meta( $post->ID, '_swps_breadcrumb_title', true );
+				$items[]          = array(
+					'name' => '' !== trim( $breadcrumb_title ) ? $breadcrumb_title : get_the_title( $post ),
+					'url'  => get_permalink( $post ),
+				);
+			}
 		} elseif ( is_category() || is_tag() || is_tax() ) {
 			$term = get_queried_object();
 			if ( $term ) {
