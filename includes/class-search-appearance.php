@@ -327,10 +327,11 @@ class SWPS_Search_Appearance {
 			return;
 		}
 
-		$paged = max( 1, (int) get_query_var( 'paged' ) );
-		if ( $paged > 1 ) {
-			$url = trailingslashit( $url ) . user_trailingslashit( 'page/' . $paged, 'paged' );
-		}
+		$url = self::paginate_url(
+			$url,
+			(int) get_query_var( 'paged' ),
+			'' !== (string) get_option( 'permalink_structure' )
+		);
 
 		/**
 		 * Filters the archive canonical URL before output.
@@ -348,6 +349,28 @@ class SWPS_Search_Appearance {
 		}
 
 		printf( '<link rel="canonical" href="%s" />' . "\n", esc_url( $url ) );
+	}
+
+	/**
+	 * Point an archive URL at page $paged of that archive.
+	 *
+	 * Pretty permalinks paginate with a /page/N/ path segment. Plain
+	 * permalinks (and any archive whose URL is already a query string, such
+	 * as a taxonomy registered with rewrite off) paginate with ?paged=N, so
+	 * appending a path there would give ?cat=3/page/2 or a 404 /page/2.
+	 *
+	 * @param string $url    Canonical URL of the archive's first page.
+	 * @param int    $paged  Requested page number.
+	 * @param bool   $pretty Whether pretty permalinks are enabled.
+	 */
+	public static function paginate_url( string $url, int $paged, bool $pretty ): string {
+		if ( $paged < 2 ) {
+			return $url;
+		}
+		if ( ! $pretty || false !== strpos( $url, '?' ) ) {
+			return add_query_arg( 'paged', $paged, $url );
+		}
+		return trailingslashit( $url ) . user_trailingslashit( 'page/' . $paged, 'paged' );
 	}
 
 	/**
