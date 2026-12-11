@@ -36,4 +36,24 @@ final class SearchAppearanceTitleTest extends TestCase {
 
 		$this->assertSame( 'Page 2', $result['page'], 'pagination part must survive so page 2+ titles stay distinct' );
 	}
+
+	public function test_template_with_page_var_drops_core_page_part(): void {
+		$parts  = array( 'title' => 'News Archives Page 2 - Example Site', 'page' => 'Page 2' );
+		$result = SWPS_Search_Appearance::drop_core_page_part( $parts, '%%term_title%% Archives %%page%% %%sep%% %%sitename%%' );
+
+		$this->assertArrayNotHasKey( 'page', $result, 'the template prints the page number, core must not add it again' );
+		$this->assertSame( 1, substr_count( implode( ' - ', $result ), 'Page 2' ) );
+	}
+
+	public function test_legacy_page_vars_also_drop_core_page_part(): void {
+		$parts = array( 'title' => 'News', 'page' => 'Page 2' );
+
+		$this->assertArrayNotHasKey( 'page', SWPS_Search_Appearance::drop_core_page_part( $parts, '%%term_title%% %%pagenumber%%' ) );
+	}
+
+	public function test_template_without_page_var_keeps_core_page_part(): void {
+		$parts = array( 'title' => 'News - Example Site', 'page' => 'Page 2' );
+
+		$this->assertSame( $parts, SWPS_Search_Appearance::drop_core_page_part( $parts, '%%term_title%% %%sep%% %%sitename%%' ) );
+	}
 }
