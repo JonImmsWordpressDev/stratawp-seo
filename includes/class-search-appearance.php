@@ -179,7 +179,7 @@ class SWPS_Search_Appearance {
 	/**
 	 * Drop core's "Page N" title part when the template places %%page%% itself.
 	 *
-	 * wp_get_document_title() adds $title['page'] before the filter runs, so a
+	 * Core's wp_get_document_title() adds $title['page'] before the filter runs, so a
 	 * template with %%page%% would otherwise print the number twice. Templates
 	 * without %%page%% keep core's part, so page 2+ titles stay distinct.
 	 *
@@ -719,7 +719,8 @@ class SWPS_Search_Appearance {
 		// Pagination.
 		// Same number core puts in the title: archive pages (paged) or a post
 		// split with <!--nextpage--> (page).
-		$paged                    = max( (int) get_query_var( 'paged', 0 ), (int) get_query_var( 'page', 0 ) );
+		$paged = max( (int) get_query_var( 'paged', 0 ), (int) get_query_var( 'page', 0 ) );
+		/* translators: %d: page number. */
 		$replacements['%%page%%'] = $paged > 1 ? sprintf( __( 'Page %d', 'stratawp-seo' ), $paged ) : '';
 
 		$result = str_replace( array_keys( $replacements ), array_values( $replacements ), $template );
