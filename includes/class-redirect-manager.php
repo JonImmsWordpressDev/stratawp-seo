@@ -180,19 +180,32 @@ class SWPS_Redirect_Manager {
 			return;
 		}
 
-		// Build old URL path.
-		$old_url = str_replace( home_url(), '', get_permalink( $post_before ) );
+		// $post_before still carries the old post_name, so its permalink is the old URL.
+		$paths = self::slug_change_paths( (string) get_permalink( $post_before ), (string) get_permalink( $post_id ) );
 
-		// We need the actual old permalink — reconstruct it.
-		$old_link = get_permalink( $post_id );
-		$old_link = str_replace( $post_after->post_name, $post_before->post_name, $old_link );
-		$old_path = wp_parse_url( $old_link, PHP_URL_PATH );
-		$new_path = wp_parse_url( get_permalink( $post_id ), PHP_URL_PATH );
-
-		if ( $old_path && $new_path && $old_path !== $new_path ) {
+		if ( $paths ) {
 			// The new path is the same live post, even when it is the posts page.
-			$this->add_redirect( $old_path, $new_path, 301, false, true );
+			$this->add_redirect( $paths[0], $paths[1], 301, false, true );
 		}
+	}
+
+	/**
+	 * Old and new URL paths for a slug-change redirect, or null when there is
+	 * nothing to redirect (a permalink is missing or both paths match).
+	 *
+	 * @param string $old_link Permalink before the slug change.
+	 * @param string $new_link Permalink after the slug change.
+	 * @return array{0: string, 1: string}|null
+	 */
+	public static function slug_change_paths( string $old_link, string $new_link ): ?array {
+		$old_path = wp_parse_url( $old_link, PHP_URL_PATH );
+		$new_path = wp_parse_url( $new_link, PHP_URL_PATH );
+
+		if ( ! is_string( $old_path ) || ! is_string( $new_path ) || '' === $old_path || '' === $new_path || $old_path === $new_path ) {
+			return null;
+		}
+
+		return array( $old_path, $new_path );
 	}
 
 	/**
