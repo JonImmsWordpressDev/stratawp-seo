@@ -94,14 +94,14 @@ class SWPS_Search_Appearance {
 	}
 
 	/**
-	 * Apply a stored posts-page meta title to core's title parts.
+	 * Apply a stored posts-page or term meta title to core's title parts.
 	 *
 	 * Split out as a pure static so the precedence is unit-testable without
 	 * loading WordPress. An empty or whitespace-only stored title leaves the
 	 * parts untouched so the template path can take over.
 	 *
 	 * @param array  $title_parts Core's title parts.
-	 * @param string $meta_title  Stored _swps_meta_title for the posts page.
+	 * @param string $meta_title  Stored _swps_meta_title for the posts page or queried term.
 	 * @return array
 	 */
 	public static function apply_posts_page_title( array $title_parts, string $meta_title ): array {
@@ -153,6 +153,22 @@ class SWPS_Search_Appearance {
 			if ( $posts_page ) {
 				$meta_title = (string) get_post_meta( $posts_page, '_swps_meta_title', true );
 				$meta_title = (string) SWPS_Hooks::filter_meta_title( $meta_title, $posts_page );
+				$applied    = self::apply_posts_page_title( $title_parts, $meta_title );
+
+				if ( $applied !== $title_parts ) {
+					return $applied;
+				}
+			}
+		}
+
+		// Category, tag and custom taxonomy archives: the Meta Title from the
+		// term edit screen (also written by Site Crawl's meta title fixer)
+		// wins over the taxonomy template, the same way a post's does.
+		if ( is_category() || is_tag() || is_tax() ) {
+			$term = get_queried_object();
+
+			if ( $term && ! empty( $term->term_id ) ) {
+				$meta_title = (string) get_term_meta( (int) $term->term_id, '_swps_meta_title', true );
 				$applied    = self::apply_posts_page_title( $title_parts, $meta_title );
 
 				if ( $applied !== $title_parts ) {
