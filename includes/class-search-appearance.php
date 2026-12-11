@@ -411,6 +411,23 @@ class SWPS_Search_Appearance {
 	}
 
 	/**
+	 * Meta description for a term archive.
+	 *
+	 * The Meta Description typed on the term edit screen (or written by a Site
+	 * Crawl fix) wins over the term's own description, the same order posts
+	 * use, so filling in a category description never hides the SEO value.
+	 *
+	 * @param string $meta_desc The term's _swps_meta_description meta.
+	 * @param string $term_desc The term's description, already trimmed for output.
+	 * @return string
+	 */
+	public static function term_description( string $meta_desc, string $term_desc ): string {
+		$meta_desc = trim( $meta_desc );
+
+		return '' !== $meta_desc ? $meta_desc : $term_desc;
+	}
+
+	/**
 	 * Search Appearance directives for a term archive.
 	 *
 	 * The term screen only has noindex and nofollow checkboxes (no "index"
@@ -605,15 +622,11 @@ class SWPS_Search_Appearance {
 
 		if ( is_category() || is_tag() || is_tax() ) {
 			$term = get_queried_object();
-			if ( $term && ! empty( $term->description ) ) {
-				return wp_trim_words( $term->description, 30 );
-			}
-			// Check for per-term meta description (from Taxonomy Meta).
 			if ( $term ) {
-				$meta_desc = get_term_meta( $term->term_id, '_swps_meta_description', true );
-				if ( ! empty( $meta_desc ) ) {
-					return $meta_desc;
-				}
+				return self::term_description(
+					(string) get_term_meta( $term->term_id, '_swps_meta_description', true ),
+					empty( $term->description ) ? '' : wp_trim_words( $term->description, 30 )
+				);
 			}
 		}
 
