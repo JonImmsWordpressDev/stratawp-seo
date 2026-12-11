@@ -47,6 +47,8 @@ class SWPS_Breadcrumbs {
 			return;
 		}
 
+		$this->enqueue_styles( $class );
+
 		echo '<nav aria-label="Breadcrumb" class="' . esc_attr( $class ) . '">';
 		echo '<ol itemscope itemtype="https://schema.org/BreadcrumbList">';
 
@@ -63,20 +65,60 @@ class SWPS_Breadcrumbs {
 					esc_url( $crumb['url'] ),
 					esc_html( $crumb['label'] )
 				);
+			} elseif ( $i === $last ) {
+				printf( '<span itemprop="name" aria-current="page">%s</span>', esc_html( $crumb['label'] ) );
 			} else {
 				printf( '<span itemprop="name">%s</span>', esc_html( $crumb['label'] ) );
 			}
 
-			printf( '<meta itemprop="position" content="%d">', $position );
-			echo '</li>';
+			printf( '<meta itemprop="position" content="%d">', (int) $position );
 
+			// The separator lives inside the <li>: an <ol> may only hold <li> children.
 			if ( $i < $last ) {
-				printf( ' <span class="swps-breadcrumb-sep">%s</span> ', $separator );
+				printf( ' <span class="swps-breadcrumb-sep" aria-hidden="true">%s</span>', wp_kses_post( $separator ) );
 			}
+
+			echo '</li> ';
 		}
 
 		echo '</ol>';
 		echo '</nav>';
+	}
+
+	/**
+	 * Front-end styles for the trail: inline, no list numbers.
+	 *
+	 * Attached to a source-less style handle, so WordPress prints it once per
+	 * page however many trails render. Themes can change or drop it with the
+	 * `swps_breadcrumbs_css` filter (return '' to print nothing).
+	 *
+	 * @param string $wrapper_class The configured wrapper class(es).
+	 */
+	private function enqueue_styles( string $wrapper_class ): void {
+		$classes  = preg_split( '/\s+/', trim( $wrapper_class ) );
+		$selector = sanitize_html_class( (string) ( $classes[0] ?? '' ) );
+		if ( '' === $selector ) {
+			return;
+		}
+
+		$s   = '.' . $selector;
+		$css = $s . '{font-size:0.875em;padding:8px 0}'
+			. $s . ' ol{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:4px;align-items:center}'
+			. $s . ' li{display:inline}'
+			. $s . ' a{color:inherit;text-decoration:none}'
+			. $s . ' a:hover{text-decoration:underline}'
+			. $s . ' .swps-breadcrumb-sep{margin:0 2px;opacity:0.6}';
+
+		$css = (string) apply_filters( 'swps_breadcrumbs_css', $css, $selector );
+		if ( '' === trim( $css ) ) {
+			return;
+		}
+
+		if ( ! wp_style_is( 'swps-breadcrumbs', 'registered' ) ) {
+			wp_register_style( 'swps-breadcrumbs', false, array(), SWPS_VERSION );
+			wp_add_inline_style( 'swps-breadcrumbs', $css );
+		}
+		wp_enqueue_style( 'swps-breadcrumbs' );
 	}
 
 	/**
