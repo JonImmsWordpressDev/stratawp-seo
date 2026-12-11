@@ -28,6 +28,9 @@ class SWPS_RSS_Optimizer {
 	 * content, so the_content_feed never runs for the item body. Add the
 	 * text to the excerpt instead, but only in that mode: full-text feeds
 	 * also print the excerpt (RSS2 <description>) and already get it there.
+	 *
+	 * @param string $excerpt The feed excerpt.
+	 * @return string
 	 */
 	public function filter_feed_excerpt( string $excerpt ): string {
 		if ( ! get_option( 'rss_use_excerpt' ) ) {
