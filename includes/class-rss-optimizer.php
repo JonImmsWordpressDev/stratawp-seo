@@ -20,6 +20,24 @@ class SWPS_RSS_Optimizer {
 		}
 
 		add_filter( 'the_content_feed', array( $this, 'filter_feed_content' ) );
+		add_filter( 'the_excerpt_rss', array( $this, 'filter_feed_excerpt' ) );
+	}
+
+	/**
+	 * Excerpt feeds (Settings > Reading > "Excerpt") never print the full
+	 * content, so the_content_feed never runs for the item body. Add the
+	 * text to the excerpt instead, but only in that mode: full-text feeds
+	 * also print the excerpt (RSS2 <description>) and already get it there.
+	 *
+	 * @param string $excerpt The feed excerpt.
+	 * @return string
+	 */
+	public function filter_feed_excerpt( string $excerpt ): string {
+		if ( ! get_option( 'rss_use_excerpt' ) ) {
+			return $excerpt;
+		}
+
+		return $this->filter_feed_content( $excerpt );
 	}
 
 	public function filter_feed_content( string $content ): string {
