@@ -173,6 +173,25 @@ class SWPS_Search_Appearance {
 		// Remove site name from parts since template includes it.
 		unset( $title_parts['site'], $title_parts['tagline'] );
 
+		return self::drop_core_page_part( $title_parts, $template );
+	}
+
+	/**
+	 * Drop core's "Page N" title part when the template places %%page%% itself.
+	 *
+	 * Core's wp_get_document_title() adds $title['page'] before the filter runs, so a
+	 * template with %%page%% would otherwise print the number twice. Templates
+	 * without %%page%% keep core's part, so page 2+ titles stay distinct.
+	 *
+	 * @param array<string, string> $title_parts Document title parts.
+	 * @param string                $template    The raw title template.
+	 * @return array<string, string>
+	 */
+	public static function drop_core_page_part( array $title_parts, string $template ): array {
+		if ( false !== strpos( self::normalize_legacy_vars( $template ), '%%page%%' ) ) {
+			unset( $title_parts['page'] );
+		}
+
 		return $title_parts;
 	}
 
@@ -698,7 +717,10 @@ class SWPS_Search_Appearance {
 		}
 
 		// Pagination.
-		$paged                    = get_query_var( 'paged', 0 );
+		// Same number core puts in the title: archive pages (paged) or a post
+		// split with <!--nextpage--> (page).
+		$paged = max( (int) get_query_var( 'paged', 0 ), (int) get_query_var( 'page', 0 ) );
+		/* translators: %d: page number. */
 		$replacements['%%page%%'] = $paged > 1 ? sprintf( __( 'Page %d', 'stratawp-seo' ), $paged ) : '';
 
 		$result = str_replace( array_keys( $replacements ), array_values( $replacements ), $template );
