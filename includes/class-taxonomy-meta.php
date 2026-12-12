@@ -33,6 +33,8 @@ class SWPS_Taxonomy_Meta {
 			add_action( "edited_{$taxonomy}", array( $this, 'save_fields' ), 10, 2 );
 		}
 
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+
 		// Frontend meta output for archive pages (only when no conflict).
 		if ( ! is_admin() && ! defined( 'WPSEO_VERSION' ) && ! defined( 'RANK_MATH_VERSION' ) && ! defined( 'AIOSEO_VERSION' ) ) {
 			add_action( 'wp_head', array( $this, 'output_archive_meta' ), 3 );
@@ -71,6 +73,51 @@ class SWPS_Taxonomy_Meta {
 		}
 
 		return $robots;
+	}
+
+	/**
+	 * Load the media modal and the OG Image picker on the term edit screen only.
+	 */
+	public function enqueue_assets( string $hook ): void {
+		if ( 'term.php' !== $hook ) {
+			return;
+		}
+
+		wp_enqueue_media();
+		wp_enqueue_script(
+			'swps-taxonomy-meta',
+			SWPS_PLUGIN_URL . 'admin/js/taxonomy-meta.js',
+			array( 'jquery' ),
+			SWPS_VERSION,
+			true
+		);
+		wp_localize_script(
+			'swps-taxonomy-meta',
+			'swpsTaxonomyMeta',
+			array(
+				'title'  => __( 'Select OG Image', 'stratawp-seo' ),
+				'button' => __( 'Use this image', 'stratawp-seo' ),
+			)
+		);
+	}
+
+	/**
+	 * Clean a posted OG Image value. Only absolute http(s) URLs are kept;
+	 * anything else (javascript:, data:, relative paths) becomes ''.
+	 */
+	public static function sanitize_og_image( $raw ): string {
+		$url = trim( (string) $raw );
+		if ( '' === $url ) {
+			return '';
+		}
+
+		$scheme = strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
+		$host   = (string) wp_parse_url( $url, PHP_URL_HOST );
+		if ( ! in_array( $scheme, array( 'http', 'https' ), true ) || '' === $host ) {
+			return '';
+		}
+
+		return esc_url_raw( $url, array( 'http', 'https' ) );
 	}
 
 	/**
@@ -135,6 +182,22 @@ class SWPS_Taxonomy_Meta {
 			</td>
 		</tr>
 		<tr class="form-field">
+			<th scope="row"><label for="swps-tax-og-image"><?php esc_html_e( 'OG Image', 'stratawp-seo' ); ?></label></th>
+			<td>
+				<?php $og_image = (string) get_term_meta( $term->term_id, '_swps_og_image', true ); ?>
+				<input type="url" id="swps-tax-og-image" name="_swps_og_image" class="large-text"
+					value="<?php echo esc_url( $og_image ); ?>"
+					placeholder="<?php esc_attr_e( 'Falls back to the schema logo or site icon', 'stratawp-seo' ); ?>">
+				<p>
+					<button type="button" class="button" id="swps-tax-og-image-select"><?php esc_html_e( 'Select image', 'stratawp-seo' ); ?></button>
+				</p>
+				<p id="swps-tax-og-image-preview"<?php echo '' === $og_image ? ' hidden' : ''; ?>>
+					<img src="<?php echo esc_url( $og_image ); ?>" alt="" style="max-width: 300px; height: auto;">
+				</p>
+				<p class="description"><?php esc_html_e( 'Image used when this archive is shared on social media. 1200 x 630 works best.', 'stratawp-seo' ); ?></p>
+			</td>
+		</tr>
+		<tr class="form-field">
 			<th scope="row"><label for="swps-tax-focus-kw"><?php esc_html_e( 'Focus Keyword', 'stratawp-seo' ); ?></label></th>
 			<td>
 				<input type="text" id="swps-tax-focus-kw" name="_swps_focus_keyword" class="large-text"
@@ -166,6 +229,14 @@ class SWPS_Taxonomy_Meta {
 			} else {
 				delete_term_meta( $term_id, $field );
 			}
+		}
+
+		// OG Image: absolute http(s) URLs only.
+		$og_image = isset( $_POST['_swps_og_image'] ) ? self::sanitize_og_image( wp_unslash( $_POST['_swps_og_image'] ) ) : '';
+		if ( '' !== $og_image ) {
+			update_term_meta( $term_id, '_swps_og_image', $og_image );
+		} else {
+			delete_term_meta( $term_id, '_swps_og_image' );
 		}
 
 		// Robots directives.
