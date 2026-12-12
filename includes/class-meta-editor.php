@@ -755,17 +755,16 @@ class SWPS_Meta_Editor {
 	 * Output Open Graph tags.
 	 */
 	private function output_og_tags( int $post_id ): void {
-		$title = self::resolve_vars(
-			get_post_meta( $post_id, '_swps_social_title', true )
+		$title = get_post_meta( $post_id, '_swps_social_title', true )
 				?: get_post_meta( $post_id, '_swps_meta_title', true )
-				?: get_the_title( $post_id )
-		);
+				?: get_the_title( $post_id );
 
-		$desc = self::resolve_vars(
-			get_post_meta( $post_id, '_swps_social_description', true )
-				?: get_post_meta( $post_id, '_swps_meta_description', true )
-				?: get_the_excerpt( $post_id )
-		);
+		$desc = get_post_meta( $post_id, '_swps_social_description', true )
+			?: get_post_meta( $post_id, '_swps_meta_description', true )
+			?: get_the_excerpt( $post_id );
+
+		$title = self::resolve_vars( (string) $title );
+		$desc  = self::resolve_vars( (string) $desc );
 
 		$image = $this->get_social_image( $post_id );
 
@@ -788,17 +787,16 @@ class SWPS_Meta_Editor {
 	 * Output Twitter Card tags.
 	 */
 	private function output_twitter_tags( int $post_id ): void {
-		$title = self::resolve_vars(
-			get_post_meta( $post_id, '_swps_social_title', true )
+		$title = get_post_meta( $post_id, '_swps_social_title', true )
 				?: get_post_meta( $post_id, '_swps_meta_title', true )
-				?: get_the_title( $post_id )
-		);
+				?: get_the_title( $post_id );
 
-		$desc = self::resolve_vars(
-			get_post_meta( $post_id, '_swps_social_description', true )
-				?: get_post_meta( $post_id, '_swps_meta_description', true )
-				?: get_the_excerpt( $post_id )
-		);
+		$desc = get_post_meta( $post_id, '_swps_social_description', true )
+			?: get_post_meta( $post_id, '_swps_meta_description', true )
+			?: get_the_excerpt( $post_id );
+
+		$title = self::resolve_vars( (string) $title );
+		$desc  = self::resolve_vars( (string) $desc );
 
 		$image = $this->get_social_image( $post_id );
 
