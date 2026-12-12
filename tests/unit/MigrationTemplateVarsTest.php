@@ -103,4 +103,23 @@ final class MigrationTemplateVarsTest extends TestCase {
 			SWPS_Search_Appearance::normalize_legacy_vars( '%%term_title%% Archives %%sep%% %%sitename%%' )
 		);
 	}
+
+	public function test_rank_math_post_title_is_rewritten_on_import(): void {
+		$this->assertSame(
+			'%%title%% %%sep%% %%sitename%%',
+			SWPS_Migration::post_meta_value( '_swps_meta_title', '%title% %sep% %sitename%', 'rank_math' )
+		);
+	}
+
+	public function test_yoast_post_description_keeps_supported_variables(): void {
+		$this->assertSame(
+			'%%excerpt%%',
+			SWPS_Migration::post_meta_value( '_swps_meta_description', '%%excerpt%%', 'yoast' )
+		);
+	}
+
+	public function test_plain_post_values_and_other_keys_are_copied_unchanged(): void {
+		$this->assertSame( 'My hand-written title', SWPS_Migration::post_meta_value( '_swps_meta_title', 'My hand-written title', 'yoast' ) );
+		$this->assertSame( '%%title%%', SWPS_Migration::post_meta_value( '_swps_focus_keyword', '%%title%%', 'yoast' ) );
+	}
 }

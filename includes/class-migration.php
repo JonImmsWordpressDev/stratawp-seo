@@ -346,7 +346,7 @@ class SWPS_Migration {
 			++$report['posts_processed'];
 
 			foreach ( self::META_MAP as $swps_key => $sources ) {
-				$value = $this->pick_value( $source_meta, $sources, $source );
+				$value = self::post_meta_value( $swps_key, $this->pick_value( $source_meta, $sources, $source ), $source );
 				if ( '' === $value ) {
 					continue;
 				}
@@ -539,6 +539,35 @@ class SWPS_Migration {
 		);
 
 		return trim( (string) preg_replace( '/\s+/', ' ', $template ) );
+	}
+
+	/**
+	 * Per-post keys whose values can hold Yoast / Rank Math template variables.
+	 */
+	private const TEMPLATE_META_KEYS = array(
+		'_swps_meta_title',
+		'_swps_meta_description',
+		'_swps_social_title',
+		'_swps_social_description',
+	);
+
+	/**
+	 * Prepare one per-post value for import.
+	 *
+	 * Titles and descriptions edited in Yoast or Rank Math store template
+	 * variables, so they get the same rewrite as global templates. Values
+	 * without a "%" (plain text) and all other keys are copied unchanged.
+	 *
+	 * @param string $swps_key Destination meta key.
+	 * @param string $value    Source value.
+	 * @param string $source   'yoast' or 'rank_math'.
+	 */
+	public static function post_meta_value( string $swps_key, string $value, string $source ): string {
+		if ( ! in_array( $swps_key, self::TEMPLATE_META_KEYS, true ) || ! str_contains( $value, '%' ) ) {
+			return $value;
+		}
+
+		return self::rewrite_template_vars( $value, $source );
 	}
 
 	/**

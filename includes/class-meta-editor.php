@@ -194,7 +194,7 @@ class SWPS_Meta_Editor {
 		$canonical = get_post_meta( $post_id, '_swps_canonical_url', true );
 
 		// Meta description.
-		$meta_desc = SWPS_Hooks::filter_meta_description( $meta_desc, $post_id );
+		$meta_desc = SWPS_Hooks::filter_meta_description( self::resolve_vars( (string) $meta_desc ), $post_id );
 		if ( ! empty( $meta_desc ) ) {
 			printf( '<meta name="description" content="%s" />' . "\n", esc_attr( $meta_desc ) );
 		}
@@ -262,7 +262,7 @@ class SWPS_Meta_Editor {
 		}
 
 		$custom = get_post_meta( get_the_ID(), '_swps_meta_title', true );
-		$custom = SWPS_Hooks::filter_meta_title( $custom, get_the_ID() );
+		$custom = SWPS_Hooks::filter_meta_title( self::resolve_vars( (string) $custom ), get_the_ID() );
 
 		return ! empty( $custom ) ? $custom : $title;
 	}
@@ -276,7 +276,7 @@ class SWPS_Meta_Editor {
 		}
 
 		$custom = get_post_meta( get_the_ID(), '_swps_meta_title', true );
-		$custom = SWPS_Hooks::filter_meta_title( $custom, get_the_ID() );
+		$custom = SWPS_Hooks::filter_meta_title( self::resolve_vars( (string) $custom ), get_the_ID() );
 
 		if ( ! empty( $custom ) ) {
 			$parts['title'] = $custom;
@@ -735,16 +735,37 @@ class SWPS_Meta_Editor {
 	}
 
 	/**
+	 * Resolve template variables in a stored per-post value.
+	 *
+	 * Yoast and Rank Math save per-post titles like "%%title%% %%sep%% %%sitename%%",
+	 * and the migration copies them as-is, so they must be resolved at output.
+	 * Values without "%%" are returned untouched.
+	 *
+	 * @param string $value Stored meta title, description or social text.
+	 */
+	public static function resolve_vars( string $value ): string {
+		if ( ! str_contains( $value, '%%' ) ) {
+			return $value;
+		}
+
+		return SWPS_Search_Appearance::resolve_variables( $value );
+	}
+
+	/**
 	 * Output Open Graph tags.
 	 */
 	private function output_og_tags( int $post_id ): void {
-		$title = get_post_meta( $post_id, '_swps_social_title', true )
+		$title = self::resolve_vars(
+			get_post_meta( $post_id, '_swps_social_title', true )
 				?: get_post_meta( $post_id, '_swps_meta_title', true )
-				?: get_the_title( $post_id );
+				?: get_the_title( $post_id )
+		);
 
-		$desc = get_post_meta( $post_id, '_swps_social_description', true )
-			?: get_post_meta( $post_id, '_swps_meta_description', true )
-			?: get_the_excerpt( $post_id );
+		$desc = self::resolve_vars(
+			get_post_meta( $post_id, '_swps_social_description', true )
+				?: get_post_meta( $post_id, '_swps_meta_description', true )
+				?: get_the_excerpt( $post_id )
+		);
 
 		$image = $this->get_social_image( $post_id );
 
@@ -767,13 +788,17 @@ class SWPS_Meta_Editor {
 	 * Output Twitter Card tags.
 	 */
 	private function output_twitter_tags( int $post_id ): void {
-		$title = get_post_meta( $post_id, '_swps_social_title', true )
+		$title = self::resolve_vars(
+			get_post_meta( $post_id, '_swps_social_title', true )
 				?: get_post_meta( $post_id, '_swps_meta_title', true )
-				?: get_the_title( $post_id );
+				?: get_the_title( $post_id )
+		);
 
-		$desc = get_post_meta( $post_id, '_swps_social_description', true )
-			?: get_post_meta( $post_id, '_swps_meta_description', true )
-			?: get_the_excerpt( $post_id );
+		$desc = self::resolve_vars(
+			get_post_meta( $post_id, '_swps_social_description', true )
+				?: get_post_meta( $post_id, '_swps_meta_description', true )
+				?: get_the_excerpt( $post_id )
+		);
 
 		$image = $this->get_social_image( $post_id );
 
