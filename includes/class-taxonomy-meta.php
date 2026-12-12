@@ -77,6 +77,8 @@ class SWPS_Taxonomy_Meta {
 
 	/**
 	 * Load the media modal and the OG Image picker on the term edit screen only.
+	 *
+	 * @param string $hook Current admin page hook suffix.
 	 */
 	public function enqueue_assets( string $hook ): void {
 		if ( 'term.php' !== $hook ) {
@@ -104,6 +106,9 @@ class SWPS_Taxonomy_Meta {
 	/**
 	 * Clean a posted OG Image value. Only absolute http(s) URLs are kept;
 	 * anything else (javascript:, data:, relative paths) becomes ''.
+	 *
+	 * @param mixed $raw Posted value.
+	 * @return string
 	 */
 	public static function sanitize_og_image( $raw ): string {
 		$url = trim( (string) $raw );
@@ -232,7 +237,7 @@ class SWPS_Taxonomy_Meta {
 		}
 
 		// OG Image: absolute http(s) URLs only.
-		$og_image = isset( $_POST['_swps_og_image'] ) ? self::sanitize_og_image( wp_unslash( $_POST['_swps_og_image'] ) ) : '';
+		$og_image = isset( $_POST['_swps_og_image'] ) ? self::sanitize_og_image( esc_url_raw( wp_unslash( $_POST['_swps_og_image'] ) ) ) : '';
 		if ( '' !== $og_image ) {
 			update_term_meta( $term_id, '_swps_og_image', $og_image );
 		} else {
