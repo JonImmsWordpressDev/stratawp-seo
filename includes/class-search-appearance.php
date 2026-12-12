@@ -725,10 +725,35 @@ class SWPS_Search_Appearance {
 
 		$result = str_replace( array_keys( $replacements ), array_values( $replacements ), $template );
 
-		// Clean up empty variables and double separators.
+		// Clean up empty variables and the separators they leave behind.
 		$result = preg_replace( '/%%\w+%%/', '', $result );
-		$result = preg_replace( '/\s+/', ' ', trim( $result ) );
 
-		return $result;
+		return self::collapse_separators( $result, (string) $sep );
+	}
+
+	/**
+	 * Collapse whitespace and drop separators left behind by empty variables.
+	 *
+	 * A run of separators becomes one, and a separator at the start or end is
+	 * removed, so "About -  - Site" becomes "About - Site". Only a separator
+	 * standing alone between spaces counts, so text like "C++" or "Wi-Fi" is
+	 * never touched.
+	 *
+	 * @param string $text Resolved template.
+	 * @param string $sep  The configured title separator.
+	 */
+	public static function collapse_separators( string $text, string $sep ): string {
+		$text = trim( preg_replace( '/\s+/', ' ', $text ) );
+		$sep  = trim( $sep );
+		if ( '' === $sep ) {
+			return $text;
+		}
+
+		$q    = preg_quote( $sep, '/' );
+		$text = preg_replace( '/(?<!\S)' . $q . '(?: ' . $q . ')+(?!\S)/', $sep, $text );
+		$text = preg_replace( '/^' . $q . '(?: |$)/', '', $text );
+		$text = preg_replace( '/(?:^| )' . $q . '$/', '', $text );
+
+		return trim( $text );
 	}
 }
