@@ -676,7 +676,7 @@ class SWPS_Search_Appearance {
 	/**
 	 * Resolve template variables to their current values.
 	 */
-	public function resolve_variables( string $template ): string {
+	public static function resolve_variables( string $template ): string {
 		$template = self::normalize_legacy_vars( $template );
 
 		$sep      = get_option( 'swps_title_separator', '-' );
