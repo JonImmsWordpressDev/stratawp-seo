@@ -463,11 +463,12 @@ class SWPS_Search_Appearance {
 	}
 
 	/**
-	 * Search Appearance directives for a term archive.
+	 * Search Appearance directives for a term archive or a singular post.
 	 *
 	 * The term screen only has noindex and nofollow checkboxes (no "index"
 	 * choice), so a term value without noindex must not switch off the
-	 * taxonomy-wide noindex. Directives in the term value itself are added by
+	 * taxonomy-wide noindex. Posts follow the same rule against the post-type
+	 * noindex. Directives in the term value itself are added by
 	 * SWPS_Taxonomy_Meta::filter_robots(); this only returns what that misses.
 	 *
 	 * @param string $term_robots      The term's _swps_robots meta, e.g. "nofollow".
@@ -500,17 +501,14 @@ class SWPS_Search_Appearance {
 				return array();
 			}
 
-			$explicit = get_post_meta( $post_id, '_swps_robots', true );
-			if ( ! empty( $explicit ) ) {
-				return array();
-			}
-
+			// Same rule as terms: a per-post value without noindex (e.g.
+			// "index, nofollow") must not switch off the post-type noindex.
 			$post_type = get_post_type( $post_id );
-			if ( $post_type && get_option( "swps_noindex_{$post_type}", 0 ) ) {
-				return array( 'noindex', 'follow' );
-			}
 
-			return array();
+			return self::term_directives(
+				(string) get_post_meta( $post_id, '_swps_robots', true ),
+				$post_type && get_option( "swps_noindex_{$post_type}", 0 )
+			);
 		}
 
 		if ( is_category() || is_tag() || is_tax() ) {
