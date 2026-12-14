@@ -793,9 +793,13 @@ class SWPS_Meta_Editor {
 				?: get_post_meta( $post_id, '_swps_meta_title', true )
 				?: get_the_title( $post_id );
 
-		$desc = get_post_meta( $post_id, '_swps_social_description', true )
-			?: get_post_meta( $post_id, '_swps_meta_description', true )
-			?: self::excerpt_fallback( $post_id );
+		$desc = (string) get_post_meta( $post_id, '_swps_social_description', true );
+		if ( '' === $desc ) {
+			$desc = (string) get_post_meta( $post_id, '_swps_meta_description', true );
+		}
+		if ( '' === $desc ) {
+			$desc = self::excerpt_fallback( $post_id );
+		}
 
 		$title = self::resolve_vars( (string) $title );
 		$desc  = self::resolve_vars( (string) $desc );
@@ -827,9 +831,13 @@ class SWPS_Meta_Editor {
 				?: get_post_meta( $post_id, '_swps_meta_title', true )
 				?: get_the_title( $post_id );
 
-		$desc = get_post_meta( $post_id, '_swps_social_description', true )
-			?: get_post_meta( $post_id, '_swps_meta_description', true )
-			?: self::excerpt_fallback( $post_id );
+		$desc = (string) get_post_meta( $post_id, '_swps_social_description', true );
+		if ( '' === $desc ) {
+			$desc = (string) get_post_meta( $post_id, '_swps_meta_description', true );
+		}
+		if ( '' === $desc ) {
+			$desc = self::excerpt_fallback( $post_id );
+		}
 
 		$title = self::resolve_vars( (string) $title );
 		$desc  = self::resolve_vars( (string) $desc );
