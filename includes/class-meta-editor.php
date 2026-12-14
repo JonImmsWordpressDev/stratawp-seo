@@ -406,6 +406,20 @@ class SWPS_Meta_Editor {
 
 		$post = $posts[0];
 
+		// Never send a password-protected body to the AI provider: the
+		// result would be printed as a public description.
+		if ( SWPS_Hooks::is_protected( $post ) ) {
+			wp_send_json_success(
+				array(
+					'processed'  => $offset + 1,
+					'total'      => $total,
+					'done'       => ( $offset + 1 ) >= $total,
+					'post_title' => $post->post_title,
+					'skipped'    => true,
+				)
+			);
+		}
+
 		// Skip posts that already have meta title AND focus keyword.
 		$existing_title = get_post_meta( $post->ID, '_swps_meta_title', true );
 		$existing_kw    = get_post_meta( $post->ID, '_swps_focus_keyword', true );
@@ -545,6 +559,11 @@ class SWPS_Meta_Editor {
 		}
 
 		if ( ! in_array( $post->post_type, $this->get_enabled_post_types(), true ) ) {
+			return;
+		}
+
+		// A protected body must not be summarized into a public description.
+		if ( SWPS_Hooks::is_protected( $post ) ) {
 			return;
 		}
 
@@ -752,6 +771,21 @@ class SWPS_Meta_Editor {
 	}
 
 	/**
+	 * Social description fallback when no SEO description is stored.
+	 *
+	 * Empty for a password-protected post: core's excerpt there is the
+	 * "There is no excerpt because this is a protected post." notice.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function excerpt_fallback( int $post_id ): string {
+		if ( SWPS_Hooks::is_protected( $post_id ) ) {
+			return '';
+		}
+		return (string) get_the_excerpt( $post_id );
+	}
+
+	/**
 	 * Output Open Graph tags.
 	 */
 	private function output_og_tags( int $post_id ): void {
@@ -761,7 +795,7 @@ class SWPS_Meta_Editor {
 
 		$desc = get_post_meta( $post_id, '_swps_social_description', true )
 			?: get_post_meta( $post_id, '_swps_meta_description', true )
-			?: get_the_excerpt( $post_id );
+			?: self::excerpt_fallback( $post_id );
 
 		$title = self::resolve_vars( (string) $title );
 		$desc  = self::resolve_vars( (string) $desc );
@@ -771,7 +805,9 @@ class SWPS_Meta_Editor {
 		// Posts are articles; the front page and other pages are websites.
 		printf( '<meta property="og:type" content="%s" />' . "\n", esc_attr( is_singular( 'post' ) ? 'article' : 'website' ) );
 		printf( '<meta property="og:title" content="%s" />' . "\n", esc_attr( $title ) );
-		printf( '<meta property="og:description" content="%s" />' . "\n", esc_attr( $desc ) );
+		if ( '' !== $desc ) {
+			printf( '<meta property="og:description" content="%s" />' . "\n", esc_attr( $desc ) );
+		}
 		printf( '<meta property="og:url" content="%s" />' . "\n", esc_url( get_permalink( $post_id ) ) );
 		if ( $image['url'] ) {
 			printf( '<meta property="og:image" content="%s" />' . "\n", esc_url( $image['url'] ) );
@@ -793,7 +829,7 @@ class SWPS_Meta_Editor {
 
 		$desc = get_post_meta( $post_id, '_swps_social_description', true )
 			?: get_post_meta( $post_id, '_swps_meta_description', true )
-			?: get_the_excerpt( $post_id );
+			?: self::excerpt_fallback( $post_id );
 
 		$title = self::resolve_vars( (string) $title );
 		$desc  = self::resolve_vars( (string) $desc );
@@ -802,7 +838,9 @@ class SWPS_Meta_Editor {
 
 		printf( '<meta name="twitter:card" content="%s" />' . "\n", $image['url'] ? 'summary_large_image' : 'summary' );
 		printf( '<meta name="twitter:title" content="%s" />' . "\n", esc_attr( $title ) );
-		printf( '<meta name="twitter:description" content="%s" />' . "\n", esc_attr( $desc ) );
+		if ( '' !== $desc ) {
+			printf( '<meta name="twitter:description" content="%s" />' . "\n", esc_attr( $desc ) );
+		}
 		if ( $image['url'] ) {
 			printf( '<meta name="twitter:image" content="%s" />' . "\n", esc_url( $image['url'] ) );
 		}

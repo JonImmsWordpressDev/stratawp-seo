@@ -132,7 +132,9 @@ class SWPS_OpenGraph_Module extends SWPS_Audit_Module {
 		// OG tags. Posts are articles; pages and other singulars are websites.
 		printf( '<meta property="og:type" content="%s" />' . "\n", esc_attr( is_singular( 'post' ) ? 'article' : 'website' ) );
 		printf( '<meta property="og:title" content="%s" />' . "\n", esc_attr( $title ) );
-		printf( '<meta property="og:description" content="%s" />' . "\n", esc_attr( $description ) );
+		if ( '' !== $description ) {
+			printf( '<meta property="og:description" content="%s" />' . "\n", esc_attr( $description ) );
+		}
 		printf( '<meta property="og:url" content="%s" />' . "\n", esc_url( $url ) );
 		printf( '<meta property="og:site_name" content="%s" />' . "\n", esc_attr( $site_name ) );
 
@@ -147,7 +149,9 @@ class SWPS_OpenGraph_Module extends SWPS_Audit_Module {
 		// Twitter Card tags.
 		printf( '<meta name="twitter:card" content="summary_large_image" />' . "\n" );
 		printf( '<meta name="twitter:title" content="%s" />' . "\n", esc_attr( $title ) );
-		printf( '<meta name="twitter:description" content="%s" />' . "\n", esc_attr( $description ) );
+		if ( '' !== $description ) {
+			printf( '<meta name="twitter:description" content="%s" />' . "\n", esc_attr( $description ) );
+		}
 
 		if ( $image ) {
 			printf( '<meta name="twitter:image" content="%s" />' . "\n", esc_url( $image ) );
@@ -181,6 +185,11 @@ class SWPS_OpenGraph_Module extends SWPS_Audit_Module {
 		$desc = get_post_meta( $post->ID, 'rank_math_description', true );
 		if ( ! empty( $desc ) ) {
 			return $desc;
+		}
+
+		// Crawlers only see the password form; never leak the body.
+		if ( SWPS_Hooks::is_protected( $post ) ) {
+			return '';
 		}
 
 		if ( ! empty( $post->post_excerpt ) ) {

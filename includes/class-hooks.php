@@ -298,6 +298,21 @@ class SWPS_Hooks {
 	}
 
 	/**
+	 * Whether a post is password-protected.
+	 *
+	 * Crawlers only see the password form, so nothing derived from the
+	 * body (excerpts, AI summaries, word counts) may reach the page head.
+	 *
+	 * @param WP_Post|object|int|null $post Post object or ID.
+	 */
+	public static function is_protected( $post ): bool {
+		if ( ! is_object( $post ) ) {
+			$post = $post ? get_post( (int) $post ) : null;
+		}
+		return is_object( $post ) && '' !== (string) ( $post->post_password ?? '' );
+	}
+
+	/**
 	 * Apply the meta title filter.
 	 */
 	public static function filter_meta_title( string $title, int $post_id ): string {
