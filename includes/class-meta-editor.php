@@ -772,7 +772,7 @@ class SWPS_Meta_Editor {
 		printf( '<meta property="og:type" content="%s" />' . "\n", esc_attr( is_singular( 'post' ) ? 'article' : 'website' ) );
 		printf( '<meta property="og:title" content="%s" />' . "\n", esc_attr( $title ) );
 		printf( '<meta property="og:description" content="%s" />' . "\n", esc_attr( $desc ) );
-		printf( '<meta property="og:url" content="%s" />' . "\n", esc_url( get_permalink( $post_id ) ) );
+		printf( '<meta property="og:url" content="%s" />' . "\n", esc_url( self::og_url( $post_id ) ) );
 		if ( $image['url'] ) {
 			printf( '<meta property="og:image" content="%s" />' . "\n", esc_url( $image['url'] ) );
 			if ( $image['width'] > 0 && $image['height'] > 0 ) {
@@ -806,5 +806,16 @@ class SWPS_Meta_Editor {
 		if ( $image['url'] ) {
 			printf( '<meta name="twitter:image" content="%s" />' . "\n", esc_url( $image['url'] ) );
 		}
+	}
+
+	/**
+	 * The URL for og:url: the custom canonical when one is set, so shares
+	 * collect on the same URL as rel=canonical, otherwise the permalink.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function og_url( int $post_id ): string {
+		$canonical = (string) get_post_meta( $post_id, '_swps_canonical_url', true );
+		return '' !== $canonical ? $canonical : (string) get_permalink( $post_id );
 	}
 }
