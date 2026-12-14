@@ -517,6 +517,13 @@ class SWPS_Schema {
 			'wordCount'        => str_word_count( wp_strip_all_tags( $post->post_content ) ),
 		);
 
+		// The body of a protected post is hidden from crawlers, so the
+		// excerpt is core's "no excerpt" notice and the count describes
+		// text nobody can see.
+		if ( SWPS_Hooks::is_protected( $post ) ) {
+			unset( $node['description'], $node['wordCount'] );
+		}
+
 		// Publisher — schema.org (and Google's Article documentation) accept
 		// Organization OR Person for Article.publisher, so reference the site
 		// entity regardless of its type. Previously publisher was omitted
