@@ -50,6 +50,7 @@ class SWPS_Redirect_Manager {
 			return;
 		}
 
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- path is only matched against stored sources and cleaned by clean_path(); unchanged from before #217.
 		$raw_path     = (string) wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH );
 		$request_path = rtrim( $raw_path, '/' );
 
