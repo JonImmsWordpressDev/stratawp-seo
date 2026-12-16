@@ -492,7 +492,71 @@ class SWPS_Search_Appearance {
 			return is_string( $post_type ) ? (string) get_post_type_archive_link( $post_type ) : '';
 		}
 
+		// Time and week archives have no link function of their own; the
+		// year, month or day page would be a different page, so leave them.
+		if ( is_date() && ! is_time() && ! get_query_var( 'w' ) ) {
+			$date = self::date_archive_parts(
+				(int) get_query_var( 'year' ),
+				(int) get_query_var( 'monthnum' ),
+				(int) get_query_var( 'day' ),
+				(string) get_query_var( 'm' )
+			);
+			if ( $date['day'] ) {
+				return (string) get_day_link( $date['year'], $date['month'], $date['day'] );
+			}
+			if ( $date['month'] ) {
+				return (string) get_month_link( $date['year'], $date['month'] );
+			}
+			if ( $date['year'] ) {
+				return (string) get_year_link( $date['year'] );
+			}
+		}
+
 		return '';
+	}
+
+	/**
+	 * Year, month and day of a date archive, from its query vars.
+	 *
+	 * The m query var (?m=202611, the form plain permalinks and the archives
+	 * widget use) wins, as it does in WP_Query. A month needs a year and a
+	 * day needs a month: the core link functions fill a missing part with
+	 * today's date, which would point the canonical at a different archive.
+	 * A part that is not set, or out of range, is 0.
+	 *
+	 * @param int    $year     The year query var.
+	 * @param int    $monthnum The monthnum query var.
+	 * @param int    $day      The day query var.
+	 * @param string $m        The m query var (YYYY, YYYYMM or YYYYMMDD).
+	 * @return array{year: int, month: int, day: int}
+	 */
+	public static function date_archive_parts( int $year, int $monthnum, int $day, string $m ): array {
+		$m = preg_replace( '/[^0-9]/', '', $m );
+		if ( '' !== $m ) {
+			$year     = (int) substr( $m, 0, 4 );
+			$monthnum = strlen( $m ) >= 6 ? (int) substr( $m, 4, 2 ) : 0;
+			$day      = strlen( $m ) >= 8 ? (int) substr( $m, 6, 2 ) : 0;
+		}
+
+		$parts = array(
+			'year'  => 0,
+			'month' => 0,
+			'day'   => 0,
+		);
+		if ( $year < 1 ) {
+			return $parts;
+		}
+		$parts['year'] = $year;
+		if ( $monthnum < 1 || $monthnum > 12 ) {
+			return $parts;
+		}
+		$parts['month'] = $monthnum;
+		if ( $day < 1 || $day > 31 ) {
+			return $parts;
+		}
+		$parts['day'] = $day;
+
+		return $parts;
 	}
 
 	/**
