@@ -209,6 +209,8 @@ class SWPS_Redirect_Manager {
 		global $wpdb;
 		$table = $wpdb->prefix . self::REDIRECTS_TABLE;
 
+		// The table name is built from a constant, and the cache is cleared below.
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows    = $wpdb->get_results( "SELECT id, source_url, target_url, type FROM {$table} WHERE is_regex = 0" );
 		$changes = self::slug_change_conflicts(
 			is_array( $rows ) ? $rows : array(),
@@ -222,11 +224,12 @@ class SWPS_Redirect_Manager {
 		}
 
 		foreach ( $changes['delete'] as $id ) {
-			$wpdb->delete( $table, array( 'id' => $id ), array( '%d' ) );
+			$wpdb->delete( $table, array( 'id' => $id ), array( '%d' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 		}
 
 		$target = $this->normalize_target_url( $new_path, 301 );
 		foreach ( $changes['repoint'] as $id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->update(
 				$table,
 				array(
