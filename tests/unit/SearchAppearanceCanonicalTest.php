@@ -53,4 +53,23 @@ final class SearchAppearanceCanonicalTest extends TestCase {
 	public function test_query_string_archive_uses_paged_even_with_pretty_permalinks(): void {
 		$this->assertSame( 'https://example.com/?genre=jazz&paged=2', SWPS_Search_Appearance::paginate_url( 'https://example.com/?genre=jazz', 2, true ) );
 	}
+
+	/**
+	 * Issue #205: og:url and rel=canonical share archive_canonical(), so a
+	 * term override and page 2+ resolve the same way for both tags.
+	 */
+	public function test_term_canonical_override_wins_on_every_page(): void {
+		$this->assertSame( 'https://example.com/guides/news/', SWPS_Search_Appearance::archive_canonical( 'https://example.com/guides/news/', 'https://example.com/category/news/', 1, true ) );
+		$this->assertSame( 'https://example.com/guides/news/', SWPS_Search_Appearance::archive_canonical( 'https://example.com/guides/news/', 'https://example.com/category/news/', 2, true ) );
+	}
+
+	public function test_archive_canonical_points_page_two_at_itself(): void {
+		$this->assertSame( 'https://example.com/category/news/page/2/', SWPS_Search_Appearance::archive_canonical( '', 'https://example.com/category/news/', 2, true ) );
+		$this->assertSame( 'https://example.com/?cat=3&paged=2', SWPS_Search_Appearance::archive_canonical( '', 'https://example.com/?cat=3', 2, false ) );
+		$this->assertSame( 'https://example.com/category/news/', SWPS_Search_Appearance::archive_canonical( '', 'https://example.com/category/news/', 1, true ) );
+	}
+
+	public function test_archive_canonical_is_empty_without_a_context_url(): void {
+		$this->assertSame( '', SWPS_Search_Appearance::archive_canonical( '', '', 2, true ) );
+	}
 }
