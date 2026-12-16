@@ -36,6 +36,20 @@ class SitemapPaginationTest extends TestCase {
 		$this->assertSame( 3, SWPS_Sitemap_Manager::page_count( 3, 0 ) );
 	}
 
+	public function test_empty_post_type_has_no_pages(): void {
+		$this->assertSame( 0, SWPS_Sitemap_Manager::post_type_page_count( 'product', 0, 1000 ) );
+		$this->assertSame( 0, SWPS_Sitemap_Manager::post_type_page_count( 'post', 0, 1000 ) );
+	}
+
+	public function test_empty_page_post_type_keeps_one_page_for_the_homepage(): void {
+		$this->assertSame( 1, SWPS_Sitemap_Manager::post_type_page_count( 'page', 0, 1000 ) );
+	}
+
+	public function test_post_type_page_count_matches_page_count_when_not_empty(): void {
+		$this->assertSame( 1, SWPS_Sitemap_Manager::post_type_page_count( 'product', 3, 1000 ) );
+		$this->assertSame( 2, SWPS_Sitemap_Manager::post_type_page_count( 'post', 1001, 1000 ) );
+	}
+
 	public function test_page_offset_first_page_starts_at_zero(): void {
 		$this->assertSame( 0, SWPS_Sitemap_Manager::page_offset( 1, 100 ) );
 	}
