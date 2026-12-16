@@ -418,7 +418,14 @@ class SWPS_Search_Appearance {
 
 		if ( is_home() ) {
 			$posts_page = (int) get_option( 'page_for_posts' );
-			return $posts_page ? (string) get_permalink( $posts_page ) : home_url( '/' );
+			if ( ! $posts_page ) {
+				return home_url( '/' );
+			}
+			// The posts page's own Canonical URL, which the sitemap already obeys.
+			return self::posts_page_url(
+				(string) get_permalink( $posts_page ),
+				(string) get_post_meta( $posts_page, '_swps_canonical_url', true )
+			);
 		}
 
 		if ( is_category() || is_tag() || is_tax() ) {
@@ -488,6 +495,42 @@ class SWPS_Search_Appearance {
 	}
 
 	/**
+	 * Robots directives for the posts page (Settings > Reading).
+	 *
+	 * Its own Robots Meta (e.g. "noindex, follow"), minus "index", plus the
+	 * page-type noindex under the same rule as singular posts.
+	 *
+	 * @param string $robots       The posts page's _swps_robots meta.
+	 * @param bool   $page_noindex Whether Search Appearance noindexes pages.
+	 * @return string[]
+	 */
+	public static function posts_page_directives( string $robots, bool $page_noindex ): array {
+		$directives = array();
+		// Same parsing as SWPS_Meta_Editor::filter_robots(): the default
+		// "index, follow" adds nothing.
+		$own = 'index, follow' === $robots ? array() : explode( ',', $robots );
+		foreach ( array_map( 'trim', $own ) as $directive ) {
+			if ( '' !== $directive && 'index' !== $directive ) {
+				$directives[] = $directive;
+			}
+		}
+
+		return array_values( array_unique( array_merge( $directives, self::term_directives( $robots, $page_noindex ) ) ) );
+	}
+
+	/**
+	 * Canonical URL of the posts page: its Canonical URL field when set,
+	 * otherwise its permalink.
+	 *
+	 * @param string $permalink The posts page's permalink.
+	 * @param string $canonical The posts page's _swps_canonical_url meta.
+	 */
+	public static function posts_page_url( string $permalink, string $canonical ): string {
+		$canonical = trim( $canonical );
+		return '' !== $canonical ? $canonical : $permalink;
+	}
+
+	/**
 	 * Resolve robots directives for the current request.
 	 *
 	 * Per-post and per-term explicit robots settings win; this method only fills
@@ -508,6 +551,20 @@ class SWPS_Search_Appearance {
 			return self::term_directives(
 				(string) get_post_meta( $post_id, '_swps_robots', true ),
 				$post_type && get_option( "swps_noindex_{$post_type}", 0 )
+			);
+		}
+
+		// The posts page is never is_singular(), so Meta Editor never applies
+		// its Robots Meta. Add it here, plus the page-type noindex.
+		if ( is_home() && ! is_front_page() ) {
+			$posts_page = (int) get_option( 'page_for_posts' );
+			if ( ! $posts_page ) {
+				return array();
+			}
+
+			return self::posts_page_directives(
+				SWPS_Hooks::filter_meta_robots( (string) get_post_meta( $posts_page, '_swps_robots', true ), $posts_page ),
+				(bool) get_option( 'swps_noindex_page', 0 )
 			);
 		}
 
