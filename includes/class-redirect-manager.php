@@ -139,6 +139,10 @@ class SWPS_Redirect_Manager {
 			return;
 		}
 
+		// last_seen is UTC from PHP in both writes, so a URL hit once and a
+		// URL hit twice read on the same clock, whatever the database's is.
+		$now = current_time( 'mysql', true );
+
 		// Upsert: increment count if exists, insert if not.
 		$existing = $wpdb->get_var(
 			$wpdb->prepare(
@@ -150,7 +154,9 @@ class SWPS_Redirect_Manager {
 		if ( $existing ) {
 			$wpdb->query(
 				$wpdb->prepare(
-					"UPDATE {$table} SET count = count + 1, last_seen = NOW() WHERE id = %d",
+					// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is the plugin's own prefixed table name.
+					"UPDATE {$table} SET count = count + 1, last_seen = %s WHERE id = %d",
+					$now,
 					$existing
 				)
 			);
@@ -161,7 +167,7 @@ class SWPS_Redirect_Manager {
 					'url'       => $url,
 					'referrer'  => sanitize_text_field( $_SERVER['HTTP_REFERER'] ?? '' ),
 					'count'     => 1,
-					'last_seen' => current_time( 'mysql' ),
+					'last_seen' => $now,
 				),
 				array( '%s', '%s', '%d', '%s' )
 			);
@@ -568,6 +574,7 @@ class SWPS_Redirect_Manager {
 			$suggestions           = $this->find_similar_posts( $log->url );
 			$log->suggested_target = ! empty( $suggestions ) ? $suggestions[0]['url'] : '';
 			$log->suggestions      = $suggestions;
+			$log->last_seen        = self::log_time_for_display( (string) $log->last_seen );
 		}
 
 		wp_send_json_success( $logs );
@@ -816,11 +823,29 @@ class SWPS_Redirect_Manager {
 	}
 
 	/**
+	 * A 404 log last_seen (UTC) in the site's timezone, as the rest of
+	 * wp-admin shows times.
+	 *
+	 * @param string $utc The stored last_seen value.
+	 */
+	public static function log_time_for_display( string $utc ): string {
+		if ( '' === $utc || '0000-00-00 00:00:00' === $utc ) {
+			return $utc;
+		}
+		return get_date_from_gmt( $utc );
+	}
+
+	/**
 	 * Prune old 404 logs (older than 90 days). Called via cron.
+	 *
+	 * The cutoff is UTC from PHP, the clock last_seen is written with, not
+	 * the database server's NOW().
 	 */
 	public static function prune_404_logs(): void {
 		global $wpdb;
-		$table = $wpdb->prefix . self::LOG_TABLE;
-		$wpdb->query( "DELETE FROM {$table} WHERE last_seen < DATE_SUB(NOW(), INTERVAL 90 DAY)" );
+		$table  = $wpdb->prefix . self::LOG_TABLE;
+		$cutoff = gmdate( 'Y-m-d H:i:s', time() - 90 * DAY_IN_SECONDS );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- $table is the plugin's own prefixed table name; a cron delete has nothing to cache.
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE last_seen < %s", $cutoff ) );
 	}
 }
