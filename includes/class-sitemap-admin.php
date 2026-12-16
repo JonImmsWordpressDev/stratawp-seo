@@ -335,7 +335,7 @@ class SWPS_Sitemap_Admin {
 		$author_count    = count(
 			get_users(
 				array(
-					'has_published_posts' => true,
+					'has_published_posts' => SWPS_Sitemap_Manager::author_post_types(),
 					'fields'              => 'ID',
 				)
 			)

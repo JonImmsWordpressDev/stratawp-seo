@@ -78,7 +78,13 @@ if ( ! function_exists( 'is_wp_error' ) ) {
 }
 if ( ! function_exists( 'get_users' ) ) {
 	function get_users( $args = array() ) {
+		$GLOBALS['swps_test_users_args'][] = $args;
 		return $GLOBALS['swps_test_users'] ?? array();
+	}
+}
+if ( ! function_exists( 'apply_filters' ) ) {
+	function apply_filters( $hook, $value, ...$args ) {
+		return array_key_exists( $hook, $GLOBALS['swps_test_filters'] ?? array() ) ? $GLOBALS['swps_test_filters'][ $hook ] : $value;
 	}
 }
 if ( ! function_exists( 'get_author_posts_url' ) ) {
@@ -327,5 +333,49 @@ class SitemapIndexableTest extends TestCase {
 		$urls = SWPS_Sitemap_Manager::get_indexable_urls();
 
 		$this->assertNotContains( 'https://example.com/author/7/', $urls );
+	}
+
+	public function test_author_post_types_default_to_posts(): void {
+		$this->assertSame( array( 'post' ), SWPS_Sitemap_Manager::author_post_types() );
+	}
+
+	/**
+	 * has_published_posts => true counts pages and every public post type,
+	 * but an author archive lists posts only (issue #208).
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_indexable_urls_pick_authors_by_published_posts_only(): void {
+		$GLOBALS['swps_test_post_types'] = array();
+		$GLOBALS['swps_test_taxonomies'] = array();
+		$GLOBALS['swps_test_users']      = array( 7 );
+		$GLOBALS['swps_test_users_args'] = array();
+
+		SWPS_Sitemap_Manager::get_indexable_urls();
+
+		$this->assertCount( 1, $GLOBALS['swps_test_users_args'] );
+		$this->assertSame( array( 'post' ), $GLOBALS['swps_test_users_args'][0]['has_published_posts'] );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_author_post_types_filter_widens_the_list(): void {
+		$GLOBALS['swps_test_filters'] = array( 'swps_author_sitemap_post_types' => array( 'post', 'podcast', '' ) );
+		$this->assertSame( array( 'post', 'podcast' ), SWPS_Sitemap_Manager::author_post_types() );
+	}
+
+	/**
+	 * An empty list would make WP_User_Query match no users at all, so fall
+	 * back to posts.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_author_post_types_filter_cannot_empty_the_list(): void {
+		$GLOBALS['swps_test_filters'] = array( 'swps_author_sitemap_post_types' => array() );
+		$this->assertSame( array( 'post' ), SWPS_Sitemap_Manager::author_post_types() );
 	}
 }

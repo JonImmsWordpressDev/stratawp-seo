@@ -1373,7 +1373,7 @@ class SWPS_Site_Crawler {
 			}
 		}
 
-		$authors = get_users( array( 'has_published_posts' => true ) );
+		$authors = get_users( array( 'has_published_posts' => SWPS_Sitemap_Manager::author_post_types() ) );
 		foreach ( $authors as $author ) {
 			$urls[] = get_author_posts_url( (int) $author->ID );
 		}

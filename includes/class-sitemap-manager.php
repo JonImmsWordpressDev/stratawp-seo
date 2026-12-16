@@ -243,7 +243,12 @@ class SWPS_Sitemap_Manager {
 		}
 
 		if ( ! self::is_author_sitemap_hidden() ) {
-			$authors = get_users( array( 'has_published_posts' => true, 'fields' => 'ID' ) );
+			$authors = get_users(
+				array(
+					'has_published_posts' => self::author_post_types(),
+					'fields'              => 'ID',
+				)
+			);
 			foreach ( $authors as $author_id ) {
 				$urls[] = get_author_posts_url( (int) $author_id );
 			}
@@ -314,6 +319,27 @@ class SWPS_Sitemap_Manager {
 	public static function is_author_sitemap_hidden(): bool {
 		return (bool) get_option( 'swps_sitemap_exclude_author', 0 )
 			|| (bool) get_option( 'swps_noindex_author', 0 );
+	}
+
+	/**
+	 * Post types whose published items put an author in the author sitemap.
+	 *
+	 * An author archive's main query lists posts only, so a user who has
+	 * published only pages (or other public post types) has an empty
+	 * archive. Sites that add post types to author archives (with
+	 * pre_get_posts) can widen the list with the filter.
+	 *
+	 * @return string[]
+	 */
+	public static function author_post_types(): array {
+		/**
+		 * Filter the post types that qualify a user for the author sitemap.
+		 *
+		 * @param string[] $post_types Default: array( 'post' ).
+		 */
+		$post_types = (array) apply_filters( 'swps_author_sitemap_post_types', array( 'post' ) );
+		$post_types = array_values( array_filter( array_map( 'strval', $post_types ), 'strlen' ) );
+		return $post_types ? $post_types : array( 'post' );
 	}
 
 	/**
@@ -1019,7 +1045,7 @@ class SWPS_Sitemap_Manager {
 	private function render_author_sitemap(): void {
 		$authors = get_users(
 			array(
-				'has_published_posts' => true,
+				'has_published_posts' => self::author_post_types(),
 				'fields'              => array( 'ID', 'user_nicename' ),
 			)
 		);
