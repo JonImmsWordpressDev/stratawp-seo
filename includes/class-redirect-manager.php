@@ -298,6 +298,7 @@ class SWPS_Redirect_Manager {
 			exit;
 		}
 
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only compared with the target path by paths_match(), never output or stored.
 		$request_path = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH );
 		$source_query = $redirect->is_regex ? '' : self::split_source( (string) $redirect->source_url )[1];
 		if ( is_string( $request_path ) && $this->paths_match( $request_path, $redirect->target_url )
