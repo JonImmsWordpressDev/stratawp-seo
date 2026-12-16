@@ -53,8 +53,11 @@ class SWPS_Redirect_Manager {
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- path is only matched against stored sources and cleaned by clean_path(); unchanged from before #217.
 		$raw_path     = (string) wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH );
 		$request_path = rtrim( $raw_path, '/' );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only compared against stored, normalized query pairs (query_pairs()).
+		$request_query = (string) wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY );
+		$is_root       = '' === $request_path;
 
-		if ( empty( $request_path ) || '/' === $request_path ) {
+		if ( $is_root && '' === $request_query ) {
 			return;
 		}
 
@@ -64,12 +67,16 @@ class SWPS_Redirect_Manager {
 		// the path percent-encoded, so compare against the decoded request path.
 		$decoded_path = rtrim( self::clean_path( $request_path ), '/' );
 
-		// Exact match first.
-		foreach ( $redirects as $redirect ) {
-			if ( ! $redirect->is_regex && rtrim( $redirect->source_url, '/' ) === $decoded_path ) {
-				$this->execute_redirect( $redirect );
-				return;
-			}
+		// Exact match first: sources with a query string, then path-only sources.
+		$exact = self::match_exact_redirect( $redirects, $decoded_path, $request_query );
+		if ( null !== $exact ) {
+			$this->execute_redirect( $exact );
+			return;
+		}
+
+		// The root only has query-string sources; regexes never ran on it.
+		if ( $is_root ) {
+			return;
 		}
 
 		// Regex match.
@@ -84,6 +91,144 @@ class SWPS_Redirect_Manager {
 				}
 			}
 		}
+	}
+
+	/**
+	 * The exact redirect a request matches, or null.
+	 *
+	 * A source with a query string matches when its path matches and the
+	 * request carries every one of its parameters with the same value (extra
+	 * parameters such as utm_* are allowed). Those sources win over a
+	 * path-only source, and the one with the most parameters wins among them.
+	 *
+	 * @param array<int, object> $redirects     Rows with is_regex and source_url.
+	 * @param string             $decoded_path  Request path, decoded by clean_path(), no trailing slash.
+	 * @param string             $request_query Request query string as sent.
+	 */
+	public static function match_exact_redirect( array $redirects, string $decoded_path, string $request_query ): ?object {
+		$request_pairs = null;
+		$best          = null;
+		$best_count    = 0;
+		$path_only     = null;
+
+		foreach ( $redirects as $redirect ) {
+			if ( $redirect->is_regex ) {
+				continue;
+			}
+
+			list( $path, $query ) = self::split_source( (string) $redirect->source_url );
+			if ( rtrim( $path, '/' ) !== $decoded_path ) {
+				continue;
+			}
+
+			if ( '' === $query ) {
+				if ( null === $path_only ) {
+					$path_only = $redirect;
+				}
+				continue;
+			}
+
+			if ( null === $request_pairs ) {
+				$request_pairs = self::query_pairs( $request_query );
+			}
+
+			$pairs = self::query_pairs( $query );
+			if ( count( $pairs ) > $best_count && ! array_diff( $pairs, $request_pairs ) ) {
+				$best       = $redirect;
+				$best_count = count( $pairs );
+			}
+		}
+
+		return $best ?? $path_only;
+	}
+
+	/**
+	 * Split a stored exact source into its path and query string.
+	 *
+	 * @param string $source Exact source, e.g. "/products?cat=shoes".
+	 * @return array{0: string, 1: string}
+	 */
+	public static function split_source( string $source ): array {
+		$pos = strpos( $source, '?' );
+		if ( false === $pos ) {
+			return array( $source, '' );
+		}
+
+		return array( substr( $source, 0, $pos ), substr( $source, $pos + 1 ) );
+	}
+
+	/**
+	 * A query string as encoded "key=value" pairs, decoded and cleaned first
+	 * so "a=b%20c" and "a=b+c" compare equal. Empty keys are dropped.
+	 *
+	 * @param string $query Query string without the leading "?".
+	 * @return string[]
+	 */
+	public static function query_pairs( string $query ): array {
+		$pairs = array();
+		foreach ( explode( '&', $query ) as $part ) {
+			if ( '' === $part ) {
+				continue;
+			}
+
+			$kv  = explode( '=', $part, 2 );
+			$key = self::clean_query_part( $kv[0] );
+			if ( '' === $key ) {
+				continue;
+			}
+
+			$pairs[] = rawurlencode( $key ) . '=' . rawurlencode( self::clean_query_part( $kv[1] ?? '' ) );
+		}
+
+		return array_values( array_unique( $pairs ) );
+	}
+
+	/**
+	 * Canonical form stored for an exact source's query string: its pairs,
+	 * sorted, so parameter order never matters.
+	 *
+	 * @param string $query Query string without the leading "?".
+	 */
+	public static function normalize_query( string $query ): string {
+		$pairs = self::query_pairs( $query );
+		sort( $pairs, SORT_STRING );
+
+		return implode( '&', $pairs );
+	}
+
+	/**
+	 * Whether a target URL carries every parameter of a source's query, so a
+	 * request for the target would match the same source again. Always true
+	 * for a source without a query.
+	 *
+	 * @param string $source_query Query part of an exact source.
+	 * @param string $target       Target URL.
+	 */
+	public static function target_has_source_query( string $source_query, string $target ): bool {
+		if ( '' === $source_query ) {
+			return true;
+		}
+
+		$target_query = wp_parse_url( $target, PHP_URL_QUERY );
+
+		return ! array_diff( self::query_pairs( $source_query ), self::query_pairs( is_string( $target_query ) ? $target_query : '' ) );
+	}
+
+	/**
+	 * Decode one query key or value ("+" is a space) and strip tags and
+	 * control characters. Invalid UTF-8 is kept as sent.
+	 *
+	 * @param string $part Raw key or value.
+	 */
+	private static function clean_query_part( string $part ): string {
+		$decoded = urldecode( $part );
+		if ( 1 !== preg_match( '//u', $decoded ) ) {
+			return $part;
+		}
+
+		$decoded = wp_strip_all_tags( $decoded );
+
+		return trim( (string) preg_replace( '/[\x00-\x1F\x7F]+/', '', $decoded ) );
 	}
 
 	/**
@@ -154,7 +299,9 @@ class SWPS_Redirect_Manager {
 		}
 
 		$request_path = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH );
-		if ( is_string( $request_path ) && $this->paths_match( $request_path, $redirect->target_url ) ) {
+		$source_query = $redirect->is_regex ? '' : self::split_source( (string) $redirect->source_url )[1];
+		if ( is_string( $request_path ) && $this->paths_match( $request_path, $redirect->target_url )
+			&& self::target_has_source_query( $source_query, $redirect->target_url ) ) {
 			return;
 		}
 
@@ -413,8 +560,10 @@ class SWPS_Redirect_Manager {
 		$target = $this->normalize_target_url( $target, $type );
 
 		if ( '' === $source || '/' === $source ) {
-			return new WP_Error( 'swps_invalid_redirect_source', __( 'Source URL must be a non-root path.', 'stratawp-seo' ) );
+			return new WP_Error( 'swps_invalid_redirect_source', __( 'Source URL must be a non-root path, or the root with a query string such as /?p=123.', 'stratawp-seo' ) );
 		}
+
+		list( $source_path, $source_query ) = $is_regex ? array( $source, '' ) : self::split_source( $source );
 
 		if ( $is_regex ) {
 			$pattern = '#' . str_replace( '#', '\#', $source ) . '#';
@@ -427,7 +576,8 @@ class SWPS_Redirect_Manager {
 			return new WP_Error( 'swps_invalid_redirect_target', __( 'Target URL is required unless the redirect type is 410 Gone.', 'stratawp-seo' ) );
 		}
 
-		if ( 410 !== $type && ! $is_regex && $this->paths_match( $source, $target ) ) {
+		if ( 410 !== $type && ! $is_regex && $this->paths_match( $source_path, $target )
+			&& self::target_has_source_query( $source_query, $target ) ) {
 			return new WP_Error( 'swps_redirect_loop', __( 'Source and target cannot resolve to the same path.', 'stratawp-seo' ) );
 		}
 
@@ -477,9 +627,12 @@ class SWPS_Redirect_Manager {
 
 		$source = $this->maybe_add_scheme( $source );
 
+		$query = wp_parse_url( $source, PHP_URL_QUERY );
+		$query = self::normalize_query( is_string( $query ) ? $query : '' );
+
 		$path = wp_parse_url( $source, PHP_URL_PATH );
 		if ( ! is_string( $path ) || '' === $path ) {
-			$path = wp_parse_url( $source, PHP_URL_HOST ) ? '/' : $source;
+			$path = ( wp_parse_url( $source, PHP_URL_HOST ) || '' !== $query ) ? '/' : $source;
 		}
 
 		$path = '/' . ltrim( $path, '/' );
@@ -487,8 +640,11 @@ class SWPS_Redirect_Manager {
 
 		$path = self::clean_path( $path );
 		$path = rtrim( $path, '/' );
+		$path = '' === $path ? '/' : $path;
 
-		return '' === $path ? '/' : $path;
+		// The query string is kept, sorted, so /products?cat=shoes only
+		// redirects that query and not the live /products page.
+		return '' === $query ? $path : $path . '?' . $query;
 	}
 
 	/**
