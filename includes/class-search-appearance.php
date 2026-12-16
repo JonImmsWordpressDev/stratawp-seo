@@ -282,7 +282,9 @@ class SWPS_Search_Appearance {
 
 		$title = wp_get_document_title();
 		$desc  = $this->get_description();
-		$url   = $this->get_context_url();
+		// The same URL rel=canonical declares, so shares and the canonical
+		// collect on one URL (term Canonical URL override, page 2+).
+		$url   = $this->get_canonical_url();
 		$image = (string) get_option( 'swps_schema_logo', '' )
 				?: (string) get_site_icon_url( 512 );
 
@@ -357,33 +359,74 @@ class SWPS_Search_Appearance {
 			}
 		}
 
-		$url = $this->get_context_url();
+		$url = $this->get_canonical_url();
 		if ( '' === $url ) {
 			return;
 		}
 
-		$url = self::paginate_url(
-			$url,
+		printf( '<link rel="canonical" href="%s" />' . "\n", esc_url( $url ) );
+	}
+
+	/**
+	 * Canonical URL of the current non-singular view, used for both
+	 * rel=canonical and og:url.
+	 *
+	 * A term's own Canonical URL wins as it is (Taxonomy Meta prints that
+	 * canonical tag). Otherwise the context URL, pointed at the current page
+	 * of a paginated archive and passed through swps_canonical_url.
+	 */
+	private function get_canonical_url(): string {
+		$term_canonical = '';
+		if ( is_category() || is_tag() || is_tax() ) {
+			$term = get_queried_object();
+			if ( $term instanceof WP_Term ) {
+				$term_canonical = (string) get_term_meta( $term->term_id, '_swps_canonical_url', true );
+			}
+		}
+
+		$url = self::archive_canonical(
+			$term_canonical,
+			$this->get_context_url(),
 			(int) get_query_var( 'paged' ),
 			'' !== (string) get_option( 'permalink_structure' )
 		);
+		if ( '' === $url || '' !== $term_canonical ) {
+			return $url;
+		}
 
 		/**
 		 * Filters the archive canonical URL before output.
 		 *
 		 * Themes that paginate archives with a custom query arg instead of
 		 * core's paged query var can append it here so paginated views keep
-		 * a self-referencing canonical. Return an empty string to suppress
-		 * the tag entirely.
+		 * a self-referencing canonical. The result is also the view's
+		 * og:url. Return an empty string to suppress both tags.
 		 *
 		 * @param string $url Canonical URL for the current archive view.
 		 */
-		$url = (string) apply_filters( 'swps_canonical_url', $url );
-		if ( '' === $url ) {
-			return;
-		}
+		return (string) apply_filters( 'swps_canonical_url', $url );
+	}
 
-		printf( '<link rel="canonical" href="%s" />' . "\n", esc_url( $url ) );
+	/**
+	 * Canonical URL of an archive view before the swps_canonical_url filter.
+	 *
+	 * The term's own Canonical URL as it is, on every page of the archive
+	 * (that is what Taxonomy Meta's canonical tag prints). Otherwise the
+	 * context URL, pointed at page $paged when paginated.
+	 *
+	 * @param string $term_canonical The term's _swps_canonical_url meta ('' when none).
+	 * @param string $context_url    URL of the archive's first page ('' when unknown).
+	 * @param int    $paged          Requested page number.
+	 * @param bool   $pretty         Whether pretty permalinks are enabled.
+	 */
+	public static function archive_canonical( string $term_canonical, string $context_url, int $paged, bool $pretty ): string {
+		if ( '' !== $term_canonical ) {
+			return $term_canonical;
+		}
+		if ( '' === $context_url ) {
+			return '';
+		}
+		return self::paginate_url( $context_url, $paged, $pretty );
 	}
 
 	/**
