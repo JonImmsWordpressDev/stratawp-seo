@@ -50,8 +50,9 @@ class SWPS_Redirect_Manager {
 			return;
 		}
 
-		$request_path = wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH );
-		$request_path = rtrim( $request_path, '/' );
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- path is only matched against stored sources and cleaned by clean_path(); unchanged from before #217.
+		$raw_path     = (string) wp_parse_url( $_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH );
+		$request_path = rtrim( $raw_path, '/' );
 
 		if ( empty( $request_path ) || '/' === $request_path ) {
 			return;
@@ -72,22 +73,62 @@ class SWPS_Redirect_Manager {
 		}
 
 		// Regex match.
+		$candidates = self::regex_candidate_paths( $raw_path );
 		foreach ( $redirects as $redirect ) {
 			if ( $redirect->is_regex ) {
-				$pattern = '#' . str_replace( '#', '\#', $redirect->source_url ) . '#';
-				if ( preg_match( $pattern, $request_path, $matches ) ) {
-					$target = $redirect->target_url;
-					// Replace capture groups, highest index first so $1 does
-					// not corrupt $10, $11, etc.
-					for ( $i = count( $matches ) - 1; $i >= 1; $i-- ) {
-						$target = str_replace( '$' . $i, $matches[ $i ], $target );
-					}
+				$target = self::match_regex_redirect( $redirect->source_url, $redirect->target_url, $candidates );
+				if ( null !== $target ) {
 					$redirect->target_url = $target;
 					$this->execute_redirect( $redirect );
 					return;
 				}
 			}
 		}
+	}
+
+	/**
+	 * Path forms a regex source is tested against, in order: the request path
+	 * without its trailing slash (what regexes have always matched), with it,
+	 * then the percent-decoded forms that exact sources use (see clean_path()).
+	 * The first two come first so existing regexes keep their captures.
+	 *
+	 * @param string $raw_path Request path as sent, percent-encoded.
+	 * @return string[]
+	 */
+	public static function regex_candidate_paths( string $raw_path ): array {
+		$decoded = self::clean_path( $raw_path );
+		$paths   = array(
+			rtrim( $raw_path, '/' ),
+			$raw_path,
+			rtrim( $decoded, '/' ),
+			$decoded,
+		);
+
+		return array_values( array_unique( array_filter( $paths, static fn( $p ) => '' !== $p ) ) );
+	}
+
+	/**
+	 * Resolve a regex redirect against the candidate paths.
+	 *
+	 * @param string   $source Regex source, without delimiters.
+	 * @param string   $target Target URL, may hold $1, $2 ... references.
+	 * @param string[] $paths  Candidate paths from regex_candidate_paths().
+	 * @return string|null The target with captures replaced, or null when no path matches.
+	 */
+	public static function match_regex_redirect( string $source, string $target, array $paths ): ?string {
+		$pattern = '#' . str_replace( '#', '\#', $source ) . '#';
+		foreach ( $paths as $path ) {
+			if ( preg_match( $pattern, $path, $matches ) ) {
+				// Replace capture groups, highest index first so $1 does
+				// not corrupt $10, $11, etc.
+				for ( $i = count( $matches ) - 1; $i >= 1; $i-- ) {
+					$target = str_replace( '$' . $i, $matches[ $i ], $target );
+				}
+				return $target;
+			}
+		}
+
+		return null;
 	}
 
 	/**
