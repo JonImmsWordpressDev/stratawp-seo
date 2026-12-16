@@ -72,4 +72,23 @@ final class SearchAppearanceCanonicalTest extends TestCase {
 	public function test_archive_canonical_is_empty_without_a_context_url(): void {
 		$this->assertSame( '', SWPS_Search_Appearance::archive_canonical( '', '', 2, true ) );
 	}
+
+	public function test_date_archive_parts_from_pretty_query_vars(): void {
+		$this->assertSame( array( 'year' => 2026, 'month' => 0, 'day' => 0 ), SWPS_Search_Appearance::date_archive_parts( 2026, 0, 0, '' ) );
+		$this->assertSame( array( 'year' => 2026, 'month' => 11, 'day' => 0 ), SWPS_Search_Appearance::date_archive_parts( 2026, 11, 0, '' ) );
+		$this->assertSame( array( 'year' => 2026, 'month' => 11, 'day' => 5 ), SWPS_Search_Appearance::date_archive_parts( 2026, 11, 5, '' ) );
+	}
+
+	public function test_date_archive_parts_from_m_query_var(): void {
+		$this->assertSame( array( 'year' => 2026, 'month' => 0, 'day' => 0 ), SWPS_Search_Appearance::date_archive_parts( 0, 0, 0, '2026' ) );
+		$this->assertSame( array( 'year' => 2026, 'month' => 11, 'day' => 0 ), SWPS_Search_Appearance::date_archive_parts( 0, 0, 0, '202611' ) );
+		$this->assertSame( array( 'year' => 2026, 'month' => 11, 'day' => 5 ), SWPS_Search_Appearance::date_archive_parts( 0, 0, 0, '20261105' ) );
+	}
+
+	public function test_date_archive_parts_need_the_larger_part(): void {
+		// A link function given 0 fills in today's date: a different archive.
+		$this->assertSame( array( 'year' => 0, 'month' => 0, 'day' => 0 ), SWPS_Search_Appearance::date_archive_parts( 0, 11, 5, '' ) );
+		$this->assertSame( array( 'year' => 2026, 'month' => 0, 'day' => 0 ), SWPS_Search_Appearance::date_archive_parts( 2026, 0, 5, '' ) );
+		$this->assertSame( array( 'year' => 2026, 'month' => 0, 'day' => 0 ), SWPS_Search_Appearance::date_archive_parts( 2026, 13, 5, '' ) );
+	}
 }
