@@ -338,7 +338,7 @@ class SWPS_Sitemap_Manager {
 		 * @param string[] $post_types Default: array( 'post' ).
 		 */
 		$post_types = (array) apply_filters( 'swps_author_sitemap_post_types', array( 'post' ) );
-		$post_types = array_values( array_filter( array_map( 'strval', $post_types ), 'strlen' ) );
+		$post_types = array_values( array_filter( array_map( 'strval', $post_types ), fn( string $pt ): bool => '' !== $pt ) );
 		return $post_types ? $post_types : array( 'post' );
 	}
 
