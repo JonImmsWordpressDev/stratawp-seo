@@ -76,6 +76,22 @@ class SWPS_Sitemap_Manager {
 	}
 
 	/**
+	 * Number of sitemap pages for a post type. A post type with nothing
+	 * published has none (it is left out of the index and its sitemap is a
+	 * 404), except `page`, whose first sitemap also lists the homepage.
+	 *
+	 * @param string $post_type Post type.
+	 * @param int    $count     Published items.
+	 * @param int    $per_page  URLs per sitemap.
+	 */
+	public static function post_type_page_count( string $post_type, int $count, int $per_page ): int {
+		if ( $count < 1 && 'page' !== $post_type ) {
+			return 0;
+		}
+		return self::page_count( $count, $per_page );
+	}
+
+	/**
 	 * Query offset for a 1-based sitemap page.
 	 *
 	 * @param int $page     Page number, 1-based.
@@ -631,7 +647,7 @@ class SWPS_Sitemap_Manager {
 	 * @param string $post_type Post type.
 	 */
 	private function get_post_type_page_count( string $post_type ): int {
-		return self::page_count( $this->get_post_type_count( $post_type ), $this->get_urls_per_sitemap() );
+		return self::post_type_page_count( $post_type, $this->get_post_type_count( $post_type ), $this->get_urls_per_sitemap() );
 	}
 
 	/**
@@ -1234,7 +1250,9 @@ class SWPS_Sitemap_Manager {
 				$post_type
 			)
 		);
-		return $date ? gmdate( 'Y-m-d\TH:i:s+00:00', strtotime( $date ) ) : gmdate( 'Y-m-d\TH:i:s+00:00' );
+		// Only `page` is listed with nothing published (for the homepage URL),
+		// so fall back to the site lastmod rather than the current time.
+		return $date ? gmdate( 'Y-m-d\TH:i:s+00:00', strtotime( $date ) ) : $this->get_site_lastmod();
 	}
 
 	/**
