@@ -190,9 +190,113 @@ class SWPS_Redirect_Manager {
 		$paths = self::slug_change_paths( (string) get_permalink( $post_before ), (string) get_permalink( $post_id ) );
 
 		if ( $paths ) {
+			$this->clear_slug_change_conflicts( $paths[0], $paths[1] );
 			// The new path is the same live post, even when it is the posts page.
 			$this->add_redirect( $paths[0], $paths[1], 301, false, true );
 		}
+	}
+
+	/**
+	 * Before a slug-change redirect is added, delete exact redirects whose
+	 * source is the post's new path (they would hide the live post, and a
+	 * rename back would loop), and repoint exact redirects aimed at the old
+	 * path to the new one, so a chain of renames stays one hop.
+	 *
+	 * @param string $old_path Path the post had before the rename.
+	 * @param string $new_path Path the post has now.
+	 */
+	private function clear_slug_change_conflicts( string $old_path, string $new_path ): void {
+		global $wpdb;
+		$table = $wpdb->prefix . self::REDIRECTS_TABLE;
+
+		$rows    = $wpdb->get_results( "SELECT id, source_url, target_url, type FROM {$table} WHERE is_regex = 0" );
+		$changes = self::slug_change_conflicts(
+			is_array( $rows ) ? $rows : array(),
+			$old_path,
+			$new_path,
+			(string) wp_parse_url( home_url(), PHP_URL_HOST )
+		);
+
+		if ( ! $changes['delete'] && ! $changes['repoint'] ) {
+			return;
+		}
+
+		foreach ( $changes['delete'] as $id ) {
+			$wpdb->delete( $table, array( 'id' => $id ), array( '%d' ) );
+		}
+
+		$target = $this->normalize_target_url( $new_path, 301 );
+		foreach ( $changes['repoint'] as $id ) {
+			$wpdb->update(
+				$table,
+				array(
+					'target_url' => $target,
+					'updated_at' => current_time( 'mysql' ),
+				),
+				array( 'id' => $id ),
+				array( '%s', '%s' ),
+				array( '%d' )
+			);
+		}
+
+		delete_transient( self::CACHE_KEY );
+	}
+
+	/**
+	 * Which exact redirects a slug change makes wrong.
+	 *
+	 * `delete`: redirects whose source is the new path, which is now a live
+	 * post. `repoint`: other redirects (not 410) whose target is the old path
+	 * on this site, with no query or fragment to lose.
+	 *
+	 * @param array<int, object> $redirects Rows with id, source_url, target_url and type.
+	 * @param string             $old_path  Path before the rename.
+	 * @param string             $new_path  Path after the rename.
+	 * @param string             $home_host The site's host, to tell on-site targets apart.
+	 * @return array{delete: array<int, int>, repoint: array<int, int>}
+	 */
+	public static function slug_change_conflicts( array $redirects, string $old_path, string $new_path, string $home_host ): array {
+		$old = rtrim( self::clean_path( $old_path ), '/' );
+		$new = rtrim( self::clean_path( $new_path ), '/' );
+
+		$changes = array(
+			'delete'  => array(),
+			'repoint' => array(),
+		);
+
+		if ( '' === $old || '' === $new || $old === $new ) {
+			return $changes;
+		}
+
+		foreach ( $redirects as $redirect ) {
+			$id = (int) $redirect->id;
+
+			if ( rtrim( (string) $redirect->source_url, '/' ) === $new ) {
+				$changes['delete'][] = $id;
+				continue;
+			}
+
+			if ( 410 === (int) $redirect->type ) {
+				continue;
+			}
+
+			$target = (string) $redirect->target_url;
+			$parts  = wp_parse_url( $target );
+			if ( ! is_array( $parts ) || isset( $parts['query'] ) || isset( $parts['fragment'] ) ) {
+				continue;
+			}
+
+			$host = $parts['host'] ?? '';
+			if ( '' !== $host && ( '' === $home_host || strtolower( $host ) !== strtolower( $home_host ) ) ) {
+				continue;
+			}
+
+			if ( isset( $parts['path'] ) && rtrim( self::clean_path( $parts['path'] ), '/' ) === $old ) {
+				$changes['repoint'][] = $id;
+			}
+		}
+
+		return $changes;
 	}
 
 	/**
