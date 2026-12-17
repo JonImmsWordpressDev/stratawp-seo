@@ -173,6 +173,12 @@ class SWPS_Schema {
 			return;
 		}
 
+		// The stored AEO JSON is generated from the post body, so a
+		// password-protected post would print its hidden text as JSON-LD.
+		if ( SWPS_Hooks::is_protected( $post_id ) ) {
+			return;
+		}
+
 		$type = (string) get_post_meta( $post_id, '_swps_aeo_schema_type', true );
 		if ( '' === $type ) {
 			return;
