@@ -860,7 +860,7 @@ class SWPS_Search_Appearance {
 				// so no template may print them (#222).
 				$excerpt = SWPS_Hooks::is_protected( $post )
 					? ''
-					: wp_trim_words( $post->post_excerpt ?: wp_strip_all_tags( $post->post_content ), 30 );
+					: wp_trim_words( ! empty( $post->post_excerpt ) ? $post->post_excerpt : wp_strip_all_tags( $post->post_content ), 30 );
 
 				$replacements['%%title%%']   = $post->post_title;
 				$replacements['%%excerpt%%'] = $excerpt;
