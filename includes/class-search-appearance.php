@@ -856,8 +856,14 @@ class SWPS_Search_Appearance {
 		if ( is_singular() ) {
 			$post = get_queried_object();
 			if ( $post ) {
+				// A protected post's body and excerpt are hidden from visitors,
+				// so no template may print them (#222).
+				$excerpt = SWPS_Hooks::is_protected( $post )
+					? ''
+					: wp_trim_words( ! empty( $post->post_excerpt ) ? $post->post_excerpt : wp_strip_all_tags( $post->post_content ), 30 );
+
 				$replacements['%%title%%']   = $post->post_title;
-				$replacements['%%excerpt%%'] = wp_trim_words( $post->post_excerpt ?: wp_strip_all_tags( $post->post_content ), 30 );
+				$replacements['%%excerpt%%'] = $excerpt;
 				$replacements['%%author%%']  = get_the_author_meta( 'display_name', $post->post_author );
 				$replacements['%%date%%']    = get_the_date( '', $post );
 
