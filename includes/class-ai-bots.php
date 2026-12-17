@@ -282,6 +282,7 @@ class SWPS_AI_Bots {
 	 * Build llms-full.txt: the llms.txt index followed by the full plain-text body
 	 * of the front page, top-level pages, and recent posts. Used by AI systems
 	 * (e.g. Perplexity) that prefer full prose over crawling each page.
+	 * Password-protected posts and pages are left out: their body is hidden.
 	 */
 	public function generate_llms_full_txt(): string {
 		$out  = $this->generate_llms_txt();
@@ -321,7 +322,7 @@ class SWPS_AI_Bots {
 
 		foreach ( $all_ids as $id ) {
 			$post = get_post( $id );
-			if ( ! $post ) {
+			if ( ! $post || SWPS_Hooks::is_protected( $post ) ) {
 				continue;
 			}
 			$title = $this->collapse_whitespace( wp_strip_all_tags( get_the_title( $post ) ) );
@@ -350,16 +351,19 @@ class SWPS_AI_Bots {
 
 	/**
 	 * Build a one-line summary from (in order): plugin meta description, post excerpt,
-	 * trimmed first paragraph of the content.
+	 * trimmed first paragraph of the content. A password-protected post uses only
+	 * the stored descriptions, never its excerpt or body.
 	 */
 	private function build_summary( WP_Post $post ): string {
 		$candidates = array(
 			(string) get_post_meta( $post->ID, '_swps_meta_description', true ),
 			(string) get_post_meta( $post->ID, '_yoast_wpseo_metadesc', true ),
 			(string) get_post_meta( $post->ID, 'rank_math_description', true ),
-			(string) $post->post_excerpt,
-			wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) ),
 		);
+		if ( ! SWPS_Hooks::is_protected( $post ) ) {
+			$candidates[] = (string) $post->post_excerpt;
+			$candidates[] = wp_strip_all_tags( strip_shortcodes( (string) $post->post_content ) );
+		}
 
 		foreach ( $candidates as $candidate ) {
 			$candidate = $this->collapse_whitespace( wp_strip_all_tags( $candidate ) );
