@@ -264,10 +264,16 @@ class SWPS_Redirect_Manager {
 		$pattern = '#' . str_replace( '#', '\#', $source ) . '#';
 		foreach ( $paths as $path ) {
 			if ( preg_match( $pattern, $path, $matches ) ) {
+				$site_relative = 1 === preg_match( '#^(/|\$\d)#', $target );
 				// Replace capture groups, highest index first so $1 does
 				// not corrupt $10, $11, etc.
 				for ( $i = count( $matches ) - 1; $i >= 1; $i-- ) {
 					$target = str_replace( '$' . $i, $matches[ $i ], $target );
+				}
+				// A site path must not become //host or /\host, which
+				// browsers follow to another domain (open redirect).
+				if ( $site_relative ) {
+					$target = (string) preg_replace( '#^[/\\\\][/\\\\\s]*#', '/', $target );
 				}
 				return $target;
 			}
