@@ -64,6 +64,32 @@ class RedirectRegexMatchTest extends TestCase {
 		);
 	}
 
+	/**
+	 * @dataProvider open_redirect_cases
+	 */
+	public function test_site_relative_target_stays_on_site( string $source, string $target, string $request_path, string $expected ): void {
+		$this->assertSame( $expected, $this->resolve( $source, $target, $request_path ) );
+	}
+
+	public static function open_redirect_cases(): array {
+		return array(
+			'double slash capture'        => array( '^/old/(.*)$', '/$1', '/old//evil.example/landing', '/evil.example/landing' ),
+			'many slashes'                => array( '^/old/(.*)$', '/$1', '/old////evil.example', '/evil.example' ),
+			'encoded backslash kept'      => array( '^/old/(.*)$', '/$1', '/old/%5Cevil.example', '/%5Cevil.example' ),
+			'encoded slash kept'          => array( '^/old/(.*)$', '/$1', '/old/%2Fevil.example', '/%2Fevil.example' ),
+			'literal backslash capture'   => array( '^/old/(.*)$', '/$1', '/old/\\evil.example', '/evil.example' ),
+			'bare capture target'         => array( '^/old(.*)$', '$1', '/old//evil.example', '/evil.example' ),
+			'single slash path unchanged' => array( '^/old/(.*)$', '/$1', '/old/new-page', '/new-page' ),
+		);
+	}
+
+	public function test_absolute_target_keeps_its_host(): void {
+		$this->assertSame(
+			'https://other.example//x',
+			$this->resolve( '^/old/(.*)$', 'https://other.example/$1', '/old//x' )
+		);
+	}
+
 	public function test_capture_from_decoded_match_is_decoded(): void {
 		$this->assertSame( '/coffee/crème', $this->resolve( '^/café/(.*)$', '/coffee/$1', '/caf%C3%A9/cr%C3%A8me' ) );
 	}
