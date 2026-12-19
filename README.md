@@ -1145,7 +1145,7 @@ add_filter( 'swps_audit_modules', function( array $modules ): array {
 
 **`swps_meta_title`** — Filter the meta title output for a post.
 
-**`swps_meta_description`** — Filter the meta description output for a post.
+**`swps_meta_description`** — Filter the meta description output for a post. Receives `( string $description, int $post_id )` everywhere a description is printed; `$post_id` is `0` outside single posts and pages (archives, home, blog index).
 
 **`swps_meta_robots`** — Filter the robots meta directives for a post.
 
