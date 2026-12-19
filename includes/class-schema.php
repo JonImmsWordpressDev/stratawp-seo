@@ -888,25 +888,14 @@ class SWPS_Schema {
 	}
 
 	/**
-	 * Get the primary category for a post.
-	 *
-	 * Uses Yoast primary category if set; falls back to first category.
+	 * Get the primary category for a post (see SWPS_Hooks::primary_category()).
 	 *
 	 * @param WP_Post $post Post object.
 	 * @return WP_Term|null Category term or null.
 	 */
 	private function get_primary_category( WP_Post $post ): ?WP_Term {
-		$primary_id = get_post_meta( $post->ID, '_yoast_wpseo_primary_category', true );
-
-		if ( $primary_id ) {
-			$term = get_term( (int) $primary_id, 'category' );
-			if ( $term && ! is_wp_error( $term ) ) {
-				return $term;
-			}
-		}
-
-		$categories = get_the_category( $post->ID );
-		return ! empty( $categories ) ? $categories[0] : null;
+		$category = SWPS_Hooks::primary_category( $post );
+		return $category instanceof WP_Term ? $category : null;
 	}
 
 	/**

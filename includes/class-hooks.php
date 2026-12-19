@@ -313,6 +313,59 @@ class SWPS_Hooks {
 	}
 
 	/**
+	 * A post's primary category: the one set in Yoast or Rank Math, as long as
+	 * the post is still in it, otherwise its first category.
+	 *
+	 * Shared by the breadcrumbs, the BreadcrumbList / article section schema and
+	 * the %%category%% (%%primary_category%%) template variable, so all three
+	 * name the same category.
+	 *
+	 * @param WP_Post|object $post Post object.
+	 * @return WP_Term|null Category term, or null when the post has none.
+	 */
+	public static function primary_category( $post ) {
+		if ( ! is_object( $post ) || empty( $post->ID ) ) {
+			return null;
+		}
+		$categories = get_the_category( (int) $post->ID );
+		if ( empty( $categories ) ) {
+			return null;
+		}
+		return self::pick_primary_category(
+			$categories,
+			array(
+				get_post_meta( (int) $post->ID, '_yoast_wpseo_primary_category', true ),
+				get_post_meta( (int) $post->ID, 'rank_math_primary_category', true ),
+			)
+		);
+	}
+
+	/**
+	 * Pick the primary category from a post's categories.
+	 *
+	 * Returns the first category whose term_id equals the first non-empty
+	 * candidate ID that the post is still in, otherwise the first category.
+	 *
+	 * @param object[] $categories    The post's category terms, in get_the_category() order.
+	 * @param mixed[]  $candidate_ids Primary category IDs in order of preference.
+	 * @return object|null
+	 */
+	public static function pick_primary_category( array $categories, array $candidate_ids ) {
+		foreach ( $candidate_ids as $candidate ) {
+			$candidate = is_numeric( $candidate ) ? (int) $candidate : 0;
+			if ( $candidate <= 0 ) {
+				continue;
+			}
+			foreach ( $categories as $category ) {
+				if ( isset( $category->term_id ) && (int) $category->term_id === $candidate ) {
+					return $category;
+				}
+			}
+		}
+		return empty( $categories ) ? null : reset( $categories );
+	}
+
+	/**
 	 * Apply the meta title filter.
 	 */
 	public static function filter_meta_title( string $title, int $post_id ): string {

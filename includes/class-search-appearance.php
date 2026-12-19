@@ -867,8 +867,8 @@ class SWPS_Search_Appearance {
 				$replacements['%%author%%']  = get_the_author_meta( 'display_name', $post->post_author );
 				$replacements['%%date%%']    = get_the_date( '', $post );
 
-				$categories                   = get_the_category( $post->ID );
-				$replacements['%%category%%'] = ! empty( $categories ) ? $categories[0]->name : '';
+				$category                     = SWPS_Hooks::primary_category( $post );
+				$replacements['%%category%%'] = $category ? $category->name : '';
 
 				$tags                    = get_the_tags( $post->ID );
 				$replacements['%%tag%%'] = ! empty( $tags ) ? $tags[0]->name : '';
