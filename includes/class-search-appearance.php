@@ -783,9 +783,16 @@ class SWPS_Search_Appearance {
 		 * Open Graph, Twitter Card), letting themes correct or override the
 		 * stored value for any view.
 		 *
+		 * Passes the same two arguments as the Meta Editor's call, so a
+		 * callback registered with two accepted arguments works on every view.
+		 *
 		 * @param string $description Resolved description for the current view.
+		 * @param int    $post_id     The post or page being viewed, or 0 outside
+		 *                            single posts and pages (archives, home,
+		 *                            blog index).
 		 */
-		return (string) apply_filters( 'swps_meta_description', $this->resolve_description() );
+		$post_id = is_singular() ? (int) get_the_ID() : 0;
+		return (string) apply_filters( 'swps_meta_description', $this->resolve_description(), $post_id );
 	}
 
 	/**
