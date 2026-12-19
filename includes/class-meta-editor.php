@@ -193,10 +193,14 @@ class SWPS_Meta_Editor {
 		$meta_desc = get_post_meta( $post_id, '_swps_meta_description', true );
 		$canonical = get_post_meta( $post_id, '_swps_canonical_url', true );
 
-		// Meta description.
-		$meta_desc = SWPS_Hooks::filter_meta_description( self::resolve_vars( (string) $meta_desc ), $post_id );
+		// Meta description. Only a stored one: without it, Search Appearance
+		// prints the post type's description template through the same
+		// filter, and printing here too would leave two tags on the page.
 		if ( ! empty( $meta_desc ) ) {
-			printf( '<meta name="description" content="%s" />' . "\n", esc_attr( $meta_desc ) );
+			$meta_desc = SWPS_Hooks::filter_meta_description( self::resolve_vars( (string) $meta_desc ), $post_id );
+			if ( ! empty( $meta_desc ) ) {
+				printf( '<meta name="description" content="%s" />' . "\n", esc_attr( $meta_desc ) );
+			}
 		}
 
 		// Canonical.
