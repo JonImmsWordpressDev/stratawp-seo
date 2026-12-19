@@ -786,6 +786,33 @@ class SWPS_Meta_Editor {
 	}
 
 	/**
+	 * The og:description and twitter:description text for a post.
+	 *
+	 * The social description wins. Without one, the text is the same as the
+	 * meta description: the stored SEO description, or the post type's Search
+	 * Appearance description template (default %%excerpt%%), through the
+	 * swps_meta_description filter. Tags are stripped, as in the meta tag.
+	 * A protected post's excerpt stays out because resolve_variables() hides
+	 * it (#222).
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function social_description( int $post_id ): string {
+		$desc = self::resolve_vars( (string) get_post_meta( $post_id, '_swps_social_description', true ) );
+
+		if ( '' === trim( $desc ) ) {
+			$desc = self::resolve_vars( (string) get_post_meta( $post_id, '_swps_meta_description', true ) );
+			if ( '' === trim( $desc ) ) {
+				$template = (string) get_option( 'swps_desc_template_' . get_post_type( $post_id ), '%%excerpt%%' );
+				$desc     = SWPS_Search_Appearance::resolve_variables( $template );
+			}
+			$desc = SWPS_Hooks::filter_meta_description( (string) $desc, $post_id );
+		}
+
+		return trim( wp_strip_all_tags( (string) $desc ) );
+	}
+
+	/**
 	 * Output Open Graph tags.
 	 */
 	private function output_og_tags( int $post_id ): void {
@@ -793,16 +820,8 @@ class SWPS_Meta_Editor {
 				?: get_post_meta( $post_id, '_swps_meta_title', true )
 				?: get_the_title( $post_id );
 
-		$desc = (string) get_post_meta( $post_id, '_swps_social_description', true );
-		if ( '' === $desc ) {
-			$desc = (string) get_post_meta( $post_id, '_swps_meta_description', true );
-		}
-		if ( '' === $desc ) {
-			$desc = self::excerpt_fallback( $post_id );
-		}
-
 		$title = self::resolve_vars( (string) $title );
-		$desc  = self::resolve_vars( (string) $desc );
+		$desc  = self::social_description( $post_id );
 
 		$image = $this->get_social_image( $post_id );
 
@@ -831,16 +850,8 @@ class SWPS_Meta_Editor {
 				?: get_post_meta( $post_id, '_swps_meta_title', true )
 				?: get_the_title( $post_id );
 
-		$desc = (string) get_post_meta( $post_id, '_swps_social_description', true );
-		if ( '' === $desc ) {
-			$desc = (string) get_post_meta( $post_id, '_swps_meta_description', true );
-		}
-		if ( '' === $desc ) {
-			$desc = self::excerpt_fallback( $post_id );
-		}
-
 		$title = self::resolve_vars( (string) $title );
-		$desc  = self::resolve_vars( (string) $desc );
+		$desc  = self::social_description( $post_id );
 
 		$image = $this->get_social_image( $post_id );
 
