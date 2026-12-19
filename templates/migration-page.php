@@ -19,7 +19,7 @@ $report  = $migration->get_last_report();
 ?>
 <div class="wrap swps-migration-page">
 	<h1><?php esc_html_e( 'Migrate from Yoast / Rank Math', 'stratawp-seo' ); ?></h1>
-	<p><?php esc_html_e( 'Import per-post SEO meta (titles, descriptions, focus keyword, canonicals, breadcrumb titles, social overrides) from Yoast SEO or Rank Math into StrataWP SEO.', 'stratawp-seo' ); ?></p>
+	<p><?php esc_html_e( 'Import per-post SEO meta (titles, descriptions, focus keyword, canonicals, breadcrumb titles, social overrides, robots) from Yoast SEO or Rank Math into StrataWP SEO.', 'stratawp-seo' ); ?></p>
 
 	<?php if ( 'done' === $status && ! empty( $report ) ) : ?>
 		<div class="notice notice-success">
@@ -114,7 +114,7 @@ $report  = $migration->get_last_report();
 			<tr>
 				<th scope="row"><?php esc_html_e( 'What to migrate', 'stratawp-seo' ); ?></th>
 				<td>
-					<label><input type="checkbox" name="phases[]" value="post_meta" checked> <?php esc_html_e( 'Per-post SEO meta (titles, descriptions, focus keyword, canonical, social)', 'stratawp-seo' ); ?></label><br>
+					<label><input type="checkbox" name="phases[]" value="post_meta" checked> <?php esc_html_e( 'Per-post SEO meta (titles, descriptions, focus keyword, canonical, social, robots)', 'stratawp-seo' ); ?></label><br>
 					<label><input type="checkbox" name="phases[]" value="settings" checked> <?php esc_html_e( 'Global settings (title separator, title templates, archive noindex flags)', 'stratawp-seo' ); ?></label><br>
 					<label><input type="checkbox" name="phases[]" value="redirects" checked> <?php esc_html_e( 'Redirects (Yoast Premium / Rank Math Pro)', 'stratawp-seo' ); ?></label>
 				</td>
@@ -163,6 +163,7 @@ $report  = $migration->get_last_report();
 			<tr><td><?php esc_html_e( 'Social title', 'stratawp-seo' ); ?></td><td><code>_yoast_wpseo_opengraph-title</code></td><td><code>rank_math_facebook_title</code></td></tr>
 			<tr><td><?php esc_html_e( 'Social description', 'stratawp-seo' ); ?></td><td><code>_yoast_wpseo_opengraph-description</code></td><td><code>rank_math_facebook_description</code></td></tr>
 			<tr><td><?php esc_html_e( 'Social image', 'stratawp-seo' ); ?></td><td><code>_yoast_wpseo_opengraph-image</code></td><td><code>rank_math_facebook_image</code></td></tr>
+			<tr><td><?php esc_html_e( 'Robots meta (noindex, nofollow)', 'stratawp-seo' ); ?></td><td><code>_yoast_wpseo_meta-robots-noindex</code>, <code>_yoast_wpseo_meta-robots-nofollow</code></td><td><code>rank_math_robots</code></td></tr>
 		</tbody>
 	</table>
 	<p class="description" style="margin-top:8px;">

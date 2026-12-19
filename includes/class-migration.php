@@ -40,6 +40,16 @@ class SWPS_Migration {
 	);
 
 	/**
+	 * Per-post robots source keys: [ yoast_keys[], rank_math_keys[] ].
+	 *
+	 * Mapped onto _swps_robots by robots_value(), not copied as they are.
+	 */
+	private const ROBOTS_KEYS = array(
+		array( '_yoast_wpseo_meta-robots-noindex', '_yoast_wpseo_meta-robots-nofollow' ),
+		array( 'rank_math_robots' ),
+	);
+
+	/**
 	 * Yoast separator codes → literal characters.
 	 */
 	private const YOAST_SEPARATOR_MAP = array(
@@ -150,8 +160,7 @@ class SWPS_Migration {
 		if ( in_array( 'post_meta', $valid_phases, true ) ) {
 			foreach ( $this->iterate_source_posts( $source ) as $post_id => $source_meta ) {
 				++$stats['posts_scanned'];
-				foreach ( self::META_MAP as $swps_key => $sources ) {
-					$value = $this->pick_value( $source_meta, $sources, $source );
+				foreach ( $this->source_values( $source_meta, $source ) as $swps_key => $value ) {
 					if ( '' === $value ) {
 						continue;
 					}
@@ -345,8 +354,8 @@ class SWPS_Migration {
 		foreach ( $this->iterate_source_posts( $source ) as $post_id => $source_meta ) {
 			++$report['posts_processed'];
 
-			foreach ( self::META_MAP as $swps_key => $sources ) {
-				$value = self::post_meta_value( $swps_key, $this->pick_value( $source_meta, $sources, $source ), $source );
+			foreach ( $this->source_values( $source_meta, $source ) as $swps_key => $raw ) {
+				$value = self::post_meta_value( $swps_key, $raw, $source );
 				if ( '' === $value ) {
 					continue;
 				}
@@ -739,6 +748,52 @@ class SWPS_Migration {
 	}
 
 	/**
+	 * All StrataWP post meta values for one row of source meta, keyed by StrataWP key.
+	 *
+	 * @param array  $row    post_id meta as key=>value (string).
+	 * @param string $source 'yoast' or 'rank_math'.
+	 * @return array<string,string>
+	 */
+	private function source_values( array $row, string $source ): array {
+		$values = array();
+		foreach ( self::META_MAP as $swps_key => $sources ) {
+			$values[ $swps_key ] = $this->pick_value( $row, $sources, $source );
+		}
+		$values['_swps_robots'] = self::robots_value( $row, $source );
+		return $values;
+	}
+
+	/**
+	 * Map a post's Yoast or Rank Math robots meta onto a _swps_robots value.
+	 *
+	 * Yoast: meta-robots-noindex "1" is noindex ("2" is an explicit index, "0" or
+	 * empty the post type default); meta-robots-nofollow "1" is nofollow.
+	 * Rank Math: rank_math_robots is a serialized list such as [ "noindex", "nofollow" ].
+	 * Returns '' (write nothing) when neither directive is set.
+	 *
+	 * @param array  $row    post_id meta as key=>value (string).
+	 * @param string $source 'yoast' or 'rank_math'.
+	 */
+	public static function robots_value( array $row, string $source ): string {
+		if ( 'yoast' === $source ) {
+			$noindex  = '1' === trim( (string) ( $row['_yoast_wpseo_meta-robots-noindex'] ?? '' ) );
+			$nofollow = '1' === trim( (string) ( $row['_yoast_wpseo_meta-robots-nofollow'] ?? '' ) );
+		} else {
+			$raw  = (string) ( $row['rank_math_robots'] ?? '' );
+			$list = '' === $raw ? array() : @unserialize( $raw, array( 'allowed_classes' => false ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize, WordPress.PHP.NoSilencedErrors.Discouraged
+			$list = is_array( $list ) ? array_map( 'strval', $list ) : array();
+
+			$noindex  = in_array( 'noindex', $list, true );
+			$nofollow = in_array( 'nofollow', $list, true );
+		}
+
+		if ( $noindex ) {
+			return $nofollow ? 'noindex, nofollow' : 'noindex, follow';
+		}
+		return $nofollow ? 'index, nofollow' : '';
+	}
+
+	/**
 	 * Generator: yields post_id => [ meta_key => meta_value ] for posts with source meta.
 	 *
 	 * Streams in batches of self::BATCH_SIZE to avoid loading the whole site into memory.
@@ -747,8 +802,8 @@ class SWPS_Migration {
 		global $wpdb;
 
 		$keys = 'yoast' === $source
-			? array_merge( ...array_column( self::META_MAP, 0 ) )
-			: array_merge( ...array_column( self::META_MAP, 1 ) );
+			? array_merge( self::ROBOTS_KEYS[0], ...array_column( self::META_MAP, 0 ) )
+			: array_merge( self::ROBOTS_KEYS[1], ...array_column( self::META_MAP, 1 ) );
 
 		if ( empty( $keys ) ) {
 			return;
