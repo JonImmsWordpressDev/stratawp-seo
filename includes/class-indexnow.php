@@ -189,8 +189,11 @@ class SWPS_IndexNow {
 	/**
 	 * Build the IndexNow POST body. Pure.
 	 *
-	 * $key_location is the key file's public URL (home_url( '/<key>.txt' )), so it
-	 * keeps the site's scheme and any subdirectory. Empty falls back to https://<host>/<key>.txt.
+	 * @param string   $host         Site host.
+	 * @param string   $key          IndexNow key.
+	 * @param string[] $urls         URLs to submit.
+	 * @param string   $key_location Key file's public URL (home_url( '/<key>.txt' )), so it keeps the
+	 *                               site's scheme and any subdirectory. Empty falls back to https://<host>/<key>.txt.
 	 */
 	public static function build_payload( string $host, string $key, array $urls, string $key_location = '' ): array {
 		if ( '' === $key_location ) {
@@ -227,7 +230,9 @@ class SWPS_IndexNow {
 	/**
 	 * Does a request path exactly match {home path}/{key}.txt? Pure.
 	 *
-	 * $home_path is the path of home_url() ('' or '/' on a root install, '/blog' on a subdirectory one).
+	 * @param string $path      Request path.
+	 * @param string $key       IndexNow key.
+	 * @param string $home_path Path of home_url() ('' or '/' on a root install, '/blog' on a subdirectory one).
 	 */
 	public static function key_file_path_matches( string $path, string $key, string $home_path = '' ): bool {
 		return rtrim( $home_path, '/' ) . '/' . $key . '.txt' === $path;
@@ -439,6 +444,7 @@ class SWPS_IndexNow {
 		$path = isset( $_SERVER['REQUEST_URI'] )
 			? (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH )
 			: '';
+
 		$home_path = (string) wp_parse_url( home_url(), PHP_URL_PATH );
 		if ( ! self::key_file_path_matches( $path, $key, $home_path ) ) {
 			return;
