@@ -147,11 +147,19 @@ class SWPS_Image_SEO {
 	/**
 	 * Lowercase, dash-separated, strip device-camera prefixes (IMG_, DSC_, etc.).
 	 * Keeps the existing WP-sanitized name as a base so we don't fight WP.
+	 * Accented Latin letters are transliterated (Café becomes cafe). A name with
+	 * no ASCII letters or digits left (Japanese, Cyrillic...) keeps the name
+	 * WordPress sanitized instead of becoming "image".
 	 */
 	public function filter_filename( string $filename, string $original = '' ): string {
 		$info = pathinfo( $filename );
 		$name = $info['filename'] ?? $filename;
 		$ext  = isset( $info['extension'] ) ? '.' . strtolower( $info['extension'] ) : '';
+
+		$has_non_ascii = (bool) preg_match( '/[^\x00-\x7F]/', (string) $name );
+		if ( $has_non_ascii && function_exists( 'remove_accents' ) ) {
+			$name = remove_accents( (string) $name );
+		}
 
 		// Strip common camera-roll prefixes.
 		$name = preg_replace( '/^(img|dsc|dscf|dscn|p\d{0,3}|photo|image|screenshot)[-_ ]+/i', '', (string) $name ) ?: $name;
@@ -160,6 +168,9 @@ class SWPS_Image_SEO {
 		$name = preg_replace( '/[^a-z0-9]+/', '-', $name );
 		$name = trim( (string) $name, '-' );
 		if ( '' === $name ) {
+			if ( $has_non_ascii ) {
+				return $filename;
+			}
 			$name = 'image';
 		}
 		return $name . $ext;
