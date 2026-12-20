@@ -160,6 +160,7 @@ class SWPS_AI_Bots {
 			return;
 		}
 
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only compared with the two llms file paths by llms_file_for_path(), never output or stored.
 		$uri       = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH ) : '';
 		$home_path = (string) wp_parse_url( home_url(), PHP_URL_PATH );
 		$file      = self::llms_file_for_path( $uri, $home_path );
@@ -170,7 +171,7 @@ class SWPS_AI_Bots {
 		nocache_headers();
 		header( 'Content-Type: text/markdown; charset=utf-8' );
 		header( 'X-Robots-Tag: noindex' );
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped — markdown body
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain-text markdown body served as text/markdown, not HTML.
 		echo 'llms-full.txt' === $file ? $this->generate_llms_full_txt() : $this->generate_llms_txt();
 		exit;
 	}
