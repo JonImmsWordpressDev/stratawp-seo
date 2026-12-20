@@ -94,6 +94,15 @@ class IndexNowHelpersTest extends TestCase {
 		$this->assertSame( array( 'https://example.com/a', 'https://example.com/a' ), $payload['urlList'] );
 	}
 
+	public function test_build_payload_uses_the_given_key_location(): void {
+		$sub = SWPS_IndexNow::build_payload( 'example.com', 'abcdef1234', array( 'https://example.com/blog/hello-world/' ), 'https://example.com/blog/abcdef1234.txt' );
+		$this->assertSame( 'https://example.com/blog/abcdef1234.txt', $sub['keyLocation'] );
+		$this->assertSame( 'example.com', $sub['host'] );
+
+		$http = SWPS_IndexNow::build_payload( 'example.com', 'abcdef1234', array( 'http://example.com/hello-world/' ), 'http://example.com/abcdef1234.txt' );
+		$this->assertSame( 'http://example.com/abcdef1234.txt', $http['keyLocation'] );
+	}
+
 	public function test_interpret_response_code(): void {
 		$this->assertSame( 'ok', SWPS_IndexNow::interpret_response_code( 200 ) );
 		$this->assertSame( 'pending', SWPS_IndexNow::interpret_response_code( 202 ) );
@@ -108,5 +117,14 @@ class IndexNowHelpersTest extends TestCase {
 		$this->assertTrue( SWPS_IndexNow::key_file_path_matches( '/abc123.txt', 'abc123' ) );
 		$this->assertFalse( SWPS_IndexNow::key_file_path_matches( '/other.txt', 'abc123' ) );
 		$this->assertFalse( SWPS_IndexNow::key_file_path_matches( '/abc123.txt/', 'abc123' ) );
+		$this->assertTrue( SWPS_IndexNow::key_file_path_matches( '/abc123.txt', 'abc123', '' ) );
+		$this->assertTrue( SWPS_IndexNow::key_file_path_matches( '/abc123.txt', 'abc123', '/' ) );
+	}
+
+	public function test_key_file_path_matches_under_a_subdirectory(): void {
+		$this->assertTrue( SWPS_IndexNow::key_file_path_matches( '/blog/abc123.txt', 'abc123', '/blog' ) );
+		$this->assertTrue( SWPS_IndexNow::key_file_path_matches( '/blog/abc123.txt', 'abc123', '/blog/' ) );
+		$this->assertFalse( SWPS_IndexNow::key_file_path_matches( '/abc123.txt', 'abc123', '/blog' ) );
+		$this->assertFalse( SWPS_IndexNow::key_file_path_matches( '/other/abc123.txt', 'abc123', '/blog' ) );
 	}
 }

@@ -123,14 +123,15 @@ class SWPS_IndexNow {
 			self::append_log( array( 'time' => time(), 'trigger' => $trigger, 'count' => count( $urls ), 'code' => 0, 'result' => 'no_key' ) );
 			return array();
 		}
-		$host    = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-		$results = array();
+		$host         = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$key_location = home_url( '/' . $key . '.txt' );
+		$results      = array();
 		foreach ( array_chunk( $urls, self::MAX_URLS_PER_REQUEST ) as $chunk ) {
 			$response = wp_remote_post(
 				self::ENDPOINT,
 				array(
 					'headers' => array( 'Content-Type' => 'application/json; charset=utf-8' ),
-					'body'    => wp_json_encode( self::build_payload( $host, $key, $chunk ) ),
+					'body'    => wp_json_encode( self::build_payload( $host, $key, $chunk, $key_location ) ),
 					'timeout' => 15,
 				)
 			);
@@ -185,12 +186,23 @@ class SWPS_IndexNow {
 		return self::is_staging_host( $host );
 	}
 
-	/** Build the IndexNow POST body. Pure. */
-	public static function build_payload( string $host, string $key, array $urls ): array {
+	/**
+	 * Build the IndexNow POST body. Pure.
+	 *
+	 * @param string   $host         Site host.
+	 * @param string   $key          IndexNow key.
+	 * @param string[] $urls         URLs to submit.
+	 * @param string   $key_location Key file's public URL (home_url( '/<key>.txt' )), so it keeps the
+	 *                               site's scheme and any subdirectory. Empty falls back to https://<host>/<key>.txt.
+	 */
+	public static function build_payload( string $host, string $key, array $urls, string $key_location = '' ): array {
+		if ( '' === $key_location ) {
+			$key_location = 'https://' . $host . '/' . $key . '.txt';
+		}
 		return array(
 			'host'        => $host,
 			'key'         => $key,
-			'keyLocation' => 'https://' . $host . '/' . $key . '.txt',
+			'keyLocation' => $key_location,
 			'urlList'     => array_values( $urls ),
 		);
 	}
@@ -215,9 +227,15 @@ class SWPS_IndexNow {
 		}
 	}
 
-	/** Does a request path exactly match /{key}.txt? Pure. */
-	public static function key_file_path_matches( string $path, string $key ): bool {
-		return '/' . $key . '.txt' === $path;
+	/**
+	 * Does a request path exactly match {home path}/{key}.txt? Pure.
+	 *
+	 * @param string $path      Request path.
+	 * @param string $key       IndexNow key.
+	 * @param string $home_path Path of home_url() ('' or '/' on a root install, '/blog' on a subdirectory one).
+	 */
+	public static function key_file_path_matches( string $path, string $key, string $home_path = '' ): bool {
+		return rtrim( $home_path, '/' ) . '/' . $key . '.txt' === $path;
 	}
 
 	/** Prepend an entry to the bounded activity log (newest first, capped at MAX_LOG). */
@@ -417,7 +435,7 @@ class SWPS_IndexNow {
 		wp_send_json_success( array( 'result' => $result, 'url' => $url ) );
 	}
 
-	/** Serve GET /{key}.txt with the raw key body (init, priority 1). */
+	/** Serve GET {home path}/{key}.txt with the raw key body (init, priority 1). */
 	public function maybe_serve_key_file(): void {
 		$key = (string) get_option( self::OPT_KEY, '' );
 		if ( ! self::is_valid_key( $key ) ) {
@@ -426,7 +444,9 @@ class SWPS_IndexNow {
 		$path = isset( $_SERVER['REQUEST_URI'] )
 			? (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH )
 			: '';
-		if ( ! self::key_file_path_matches( $path, $key ) ) {
+
+		$home_path = (string) wp_parse_url( home_url(), PHP_URL_PATH );
+		if ( ! self::key_file_path_matches( $path, $key, $home_path ) ) {
 			return;
 		}
 		nocache_headers();
