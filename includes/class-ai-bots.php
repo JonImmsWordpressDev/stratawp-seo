@@ -153,24 +153,44 @@ class SWPS_AI_Bots {
 	}
 
 	/**
-	 * Intercept requests for /llms.txt and serve the generated file.
+	 * Intercept requests for llms.txt and llms-full.txt under the home path and serve the generated file.
 	 */
 	public function maybe_serve_llms_txt(): void {
 		if ( ! get_option( 'swps_llms_txt_enabled', 1 ) ) {
 			return;
 		}
 
-		$uri = isset( $_SERVER['REQUEST_URI'] ) ? wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH ) : '';
-		if ( '/llms.txt' !== $uri && '/llms-full.txt' !== $uri ) {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only compared with the two llms file paths by llms_file_for_path(), never output or stored.
+		$uri       = isset( $_SERVER['REQUEST_URI'] ) ? (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_PATH ) : '';
+		$home_path = (string) wp_parse_url( home_url(), PHP_URL_PATH );
+		$file      = self::llms_file_for_path( $uri, $home_path );
+		if ( '' === $file ) {
 			return;
 		}
 
 		nocache_headers();
 		header( 'Content-Type: text/markdown; charset=utf-8' );
 		header( 'X-Robots-Tag: noindex' );
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped — markdown body
-		echo '/llms-full.txt' === $uri ? $this->generate_llms_full_txt() : $this->generate_llms_txt();
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain-text markdown body served as text/markdown, not HTML.
+		echo 'llms-full.txt' === $file ? $this->generate_llms_full_txt() : $this->generate_llms_txt();
 		exit;
+	}
+
+	/**
+	 * Which llms file a request path asks for, relative to the site's home path.
+	 *
+	 * @param string $path      Request path, e.g. '/llms.txt' or '/blog/llms-full.txt'.
+	 * @param string $home_path Path of home_url() ('' or '/' on a root install, '/blog' on a subdirectory one).
+	 * @return string 'llms.txt', 'llms-full.txt', or '' when the path is neither.
+	 */
+	public static function llms_file_for_path( string $path, string $home_path = '' ): string {
+		$base = rtrim( $home_path, '/' ) . '/';
+		foreach ( array( 'llms.txt', 'llms-full.txt' ) as $file ) {
+			if ( $base . $file === $path ) {
+				return $file;
+			}
+		}
+		return '';
 	}
 
 	/**
