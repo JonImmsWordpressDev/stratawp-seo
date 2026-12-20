@@ -313,7 +313,7 @@ class SWPS_Image_SEO {
 			return $html;
 		}
 
-		return preg_replace_callback(
+		$out = preg_replace_callback(
 			'/<img\b([^>]*)>/i',
 			static function ( $m ) {
 				$attrs = $m[1];
@@ -328,10 +328,23 @@ class SWPS_Image_SEO {
 				if ( preg_match( '/\bfetchpriority\s*=\s*["\']?high/i', $attrs ) ) {
 					return $m[0];
 				}
-				return '<img' . $attrs . ' loading="lazy" decoding="async">';
+				// Keep a self-closing slash at the end of the tag, not in front
+				// of the added attributes.
+				$close = '>';
+				if ( preg_match( '#\s*/\s*$#', $attrs ) ) {
+					$attrs = (string) preg_replace( '#\s*/\s*$#', '', $attrs );
+					$close = ' />';
+				}
+				$added = ' loading="lazy"';
+				// Core already adds decoding="async"; a second one is a parse error.
+				if ( ! preg_match( '/(?<![\w-])decoding\s*=/i', $attrs ) ) {
+					$added .= ' decoding="async"';
+				}
+				return '<img' . $attrs . $added . $close;
 			},
 			$html
-		) ?: $html;
+		);
+		return is_string( $out ) ? $out : $html;
 	}
 
 	// ---------- Bulk fix ----------

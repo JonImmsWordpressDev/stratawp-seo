@@ -68,6 +68,35 @@ class ImageSeoLazyLoadingTest extends TestCase {
 		$this->assertSame( 1, substr_count( $out, 'loading="lazy"' ) );
 	}
 
+	// -------------------------------------------------------------------------
+	// Valid markup: one decoding attribute, self-closing slash at the end
+	// -------------------------------------------------------------------------
+
+	public function test_does_not_add_a_second_decoding_attribute(): void {
+		$out = $this->subject()->enforce_lazy_loading( '<img decoding="async" src="b.jpg">' );
+		$this->assertSame( '<img decoding="async" src="b.jpg" loading="lazy">', $out );
+	}
+
+	public function test_keeps_an_existing_decoding_value(): void {
+		$out = $this->subject()->enforce_lazy_loading( '<img src="b.jpg" decoding="sync">' );
+		$this->assertSame( '<img src="b.jpg" decoding="sync" loading="lazy">', $out );
+	}
+
+	public function test_keeps_the_self_closing_slash_at_the_end(): void {
+		$out = $this->subject()->enforce_lazy_loading( '<p><img decoding="async" width="10" height="10" src="b.jpg" /></p>' );
+		$this->assertSame( '<p><img decoding="async" width="10" height="10" src="b.jpg" loading="lazy" /></p>', $out );
+	}
+
+	public function test_self_closing_tag_without_space_or_decoding(): void {
+		$out = $this->subject()->enforce_lazy_loading( '<img src="b.jpg"/>' );
+		$this->assertSame( '<img src="b.jpg" loading="lazy" decoding="async" />', $out );
+	}
+
+	public function test_a_data_decoding_attribute_is_not_decoding(): void {
+		$out = $this->subject()->enforce_lazy_loading( '<img data-decoding="x" src="b.jpg">' );
+		$this->assertSame( '<img data-decoding="x" src="b.jpg" loading="lazy" decoding="async">', $out );
+	}
+
 	public function test_passes_through_content_with_no_images(): void {
 		$this->assertSame( '<p>none</p>', $this->subject()->enforce_lazy_loading( '<p>none</p>' ) );
 	}
