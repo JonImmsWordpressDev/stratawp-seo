@@ -313,7 +313,7 @@ class SWPS_Image_SEO {
 			return $html;
 		}
 
-		return preg_replace_callback(
+		$out = preg_replace_callback(
 			'/<img\b([^>]*)>/i',
 			static function ( $m ) {
 				$attrs = $m[1];
@@ -343,7 +343,8 @@ class SWPS_Image_SEO {
 				return '<img' . $attrs . $added . $close;
 			},
 			$html
-		) ?: $html;
+		);
+		return $out ?: $html;
 	}
 
 	// ---------- Bulk fix ----------
