@@ -344,7 +344,7 @@ class SWPS_Image_SEO {
 			},
 			$html
 		);
-		return $out ?: $html;
+		return is_string( $out ) ? $out : $html;
 	}
 
 	// ---------- Bulk fix ----------
