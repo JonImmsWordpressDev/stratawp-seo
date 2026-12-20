@@ -178,7 +178,74 @@ class SWPS_Social_Image {
 	}
 
 	/**
-	 * Return (creating once) a JPEG copy of a WebP/AVIF rendition.
+	 * Hook cleanup of converted copies, which WordPress does not know about.
+	 */
+	public static function register_hooks(): void {
+		add_action( 'delete_attachment', array( __CLASS__, 'delete_converted' ) );
+	}
+
+	/**
+	 * Remove an attachment's converted JPEG copy and its meta.
+	 *
+	 * The copy is not in the attachment metadata, so deleting the
+	 * attachment would otherwise leave it in uploads for good.
+	 *
+	 * @param int $attachment_id Attachment post ID.
+	 */
+	public static function delete_converted( $attachment_id ): void {
+		$attachment_id = (int) $attachment_id;
+		$cached        = get_post_meta( $attachment_id, self::CONVERTED_META_KEY, true );
+		if ( '' === $cached || false === $cached ) {
+			return;
+		}
+
+		if ( is_array( $cached ) ) {
+			self::delete_converted_file( wp_get_upload_dir(), $cached );
+		}
+		delete_post_meta( $attachment_id, self::CONVERTED_META_KEY );
+	}
+
+	/**
+	 * Whether a cached conversion was built from the given source file.
+	 *
+	 * Edit Image saves the edited file under a new name, and a replaced
+	 * file keeps its name but gets a new mtime, so both are compared.
+	 * Caches written before the source was recorded never match, which
+	 * rebuilds them once.
+	 *
+	 * @param array<string, mixed> $cached       Cached meta.
+	 * @param string               $source       Source file, relative to uploads.
+	 * @param int                  $source_mtime Source file mtime.
+	 * @return bool
+	 */
+	public static function cache_matches_source( array $cached, string $source, int $source_mtime ): bool {
+		return isset( $cached['source'], $cached['source_mtime'] )
+			&& (string) $cached['source'] === $source
+			&& (int) $cached['source_mtime'] === $source_mtime;
+	}
+
+	/**
+	 * Delete a converted copy, only when it is a -social.jpg inside uploads.
+	 *
+	 * @param array<string, mixed> $uploads wp_get_upload_dir() result.
+	 * @param array<string, mixed> $cached  Cached meta.
+	 */
+	private static function delete_converted_file( array $uploads, array $cached ): void {
+		if ( empty( $cached['file'] ) || ! preg_match( '/-social\.jpg$/i', (string) $cached['file'] ) ) {
+			return;
+		}
+
+		$base = realpath( (string) $uploads['basedir'] );
+		$path = realpath( trailingslashit( (string) $uploads['basedir'] ) . $cached['file'] );
+		if ( false === $base || false === $path || 0 !== strpos( $path, trailingslashit( $base ) ) ) {
+			return;
+		}
+
+		wp_delete_file( $path );
+	}
+
+	/**
+	 * Return (creating once per source file) a JPEG copy of a WebP/AVIF rendition.
 	 *
 	 * @param int                                                       $attachment_id Attachment post ID.
 	 * @param array{url: string, width: int, height: int, mime: string} $rendition     Chosen unsafe rendition.
@@ -186,12 +253,17 @@ class SWPS_Social_Image {
 	 */
 	private static function ensure_jpeg( int $attachment_id, array $rendition ): ?array {
 		$uploads = wp_get_upload_dir();
+		$basedir = trailingslashit( $uploads['basedir'] );
+
+		// Map the rendition URL back to a local file path.
+		$path  = str_replace( trailingslashit( $uploads['baseurl'] ), $basedir, $rendition['url'] );
+		$local = $path !== $rendition['url'] && file_exists( $path );
 
 		// Cached conversion from a previous request.
 		$cached = get_post_meta( $attachment_id, self::CONVERTED_META_KEY, true );
 		if ( is_array( $cached ) && ! empty( $cached['file'] ) ) {
-			$path = trailingslashit( $uploads['basedir'] ) . $cached['file'];
-			if ( file_exists( $path ) ) {
+			$fresh = ! $local || self::cache_matches_source( $cached, ltrim( str_replace( $basedir, '', $path ), '/' ), (int) filemtime( $path ) );
+			if ( $fresh && file_exists( $basedir . $cached['file'] ) ) {
 				return array(
 					'url'    => trailingslashit( $uploads['baseurl'] ) . $cached['file'],
 					'width'  => (int) ( $cached['width'] ?? 0 ),
@@ -199,12 +271,13 @@ class SWPS_Social_Image {
 					'mime'   => 'image/jpeg',
 				);
 			}
+			if ( ! $fresh ) {
+				self::delete_converted_file( $uploads, $cached );
+			}
 			delete_post_meta( $attachment_id, self::CONVERTED_META_KEY );
 		}
 
-		// Map the rendition URL back to a local file path.
-		$path = str_replace( trailingslashit( $uploads['baseurl'] ), trailingslashit( $uploads['basedir'] ), $rendition['url'] );
-		if ( $path === $rendition['url'] || ! file_exists( $path ) ) {
+		if ( ! $local ) {
 			return null;
 		}
 
@@ -219,14 +292,16 @@ class SWPS_Social_Image {
 			return null;
 		}
 
-		$relative = ltrim( str_replace( trailingslashit( $uploads['basedir'] ), '', $saved['path'] ), '/' );
+		$relative = ltrim( str_replace( $basedir, '', $saved['path'] ), '/' );
 		update_post_meta(
 			$attachment_id,
 			self::CONVERTED_META_KEY,
 			array(
-				'file'   => $relative,
-				'width'  => (int) $saved['width'],
-				'height' => (int) $saved['height'],
+				'file'         => $relative,
+				'width'        => (int) $saved['width'],
+				'height'       => (int) $saved['height'],
+				'source'       => ltrim( str_replace( $basedir, '', $path ), '/' ),
+				'source_mtime' => (int) filemtime( $path ),
 			)
 		);
 

@@ -484,6 +484,7 @@ final class StrataWP_SEO {
 		$this->sitemap_admin         = new SWPS_Sitemap_Admin();
 		$this->indexnow              = new SWPS_IndexNow();
 		new SWPS_Rewrite_Health(); // Registers the Site Health test and the rebuild action.
+		SWPS_Social_Image::register_hooks();
 
 		if ( is_admin() ) {
 			$this->post_list_seo = new SWPS_Post_List_SEO( $this->content_scorer );
