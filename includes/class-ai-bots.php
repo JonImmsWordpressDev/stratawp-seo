@@ -87,6 +87,10 @@ class SWPS_AI_Bots {
 	 * specific group matching it (RFC 9309), so an `Allow: /` group would lift
 	 * every `User-agent: *` rule for that bot. They are listed in a comment and
 	 * follow the `*` rules like any other crawler. Blocked bots get `Disallow: /`.
+	 *
+	 * @param string          $output robots.txt body built so far.
+	 * @param bool|int|string $public Whether the site is public (blog_public).
+	 * @return string
 	 */
 	public function filter_robots_txt( string $output, $public ): string {
 		if ( ! $public ) {
