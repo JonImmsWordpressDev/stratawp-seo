@@ -102,3 +102,6 @@ function trailingslashit( $value ) {
 function apply_filters( $hook, $value, ...$args ) {
 	return $value;
 }
+function get_the_category( $id = false ) {
+	return $GLOBALS['swps_bc']['categories'][ $id ] ?? array();
+}

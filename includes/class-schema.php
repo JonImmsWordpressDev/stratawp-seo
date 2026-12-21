@@ -628,7 +628,7 @@ class SWPS_Schema {
 				);
 			}
 			$items[] = array(
-				'name' => get_the_title( $post ),
+				'name' => $this->breadcrumb_name( $post ),
 				'url'  => get_permalink( $post ),
 			);
 		} elseif ( is_page() ) {
@@ -641,7 +641,7 @@ class SWPS_Schema {
 				);
 			}
 			$items[] = array(
-				'name' => get_the_title( $post ),
+				'name' => $this->breadcrumb_name( $post ),
 				'url'  => get_permalink( $post ),
 			);
 		} elseif ( is_singular() ) {
@@ -667,9 +667,8 @@ class SWPS_Schema {
 						);
 					}
 				}
-				$breadcrumb_title = (string) get_post_meta( $post->ID, '_swps_breadcrumb_title', true );
-				$items[]          = array(
-					'name' => '' !== trim( $breadcrumb_title ) ? $breadcrumb_title : get_the_title( $post ),
+				$items[] = array(
+					'name' => $this->breadcrumb_name( $post ),
 					'url'  => get_permalink( $post ),
 				);
 			}
@@ -885,6 +884,21 @@ class SWPS_Schema {
 		}
 
 		return $node;
+	}
+
+	/**
+	 * Name of a post's own crumb: its Breadcrumb Title when set, else its
+	 * title. Matches the HTML trail in SWPS_Breadcrumbs.
+	 *
+	 * @param WP_Post|null $post The post.
+	 * @return string
+	 */
+	private function breadcrumb_name( $post ): string {
+		if ( ! $post ) {
+			return '';
+		}
+		$breadcrumb_title = (string) get_post_meta( $post->ID, '_swps_breadcrumb_title', true );
+		return '' !== trim( $breadcrumb_title ) ? $breadcrumb_title : (string) get_the_title( $post );
 	}
 
 	/**
