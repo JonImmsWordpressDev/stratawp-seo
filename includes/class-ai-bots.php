@@ -81,7 +81,12 @@ class SWPS_AI_Bots {
 	}
 
 	/**
-	 * Append AI bot allow/disallow rules to robots.txt.
+	 * Append AI bot rules to robots.txt.
+	 *
+	 * Allowed bots get no group of their own: a crawler obeys only the most
+	 * specific group matching it (RFC 9309), so an `Allow: /` group would lift
+	 * every `User-agent: *` rule for that bot. They are listed in a comment and
+	 * follow the `*` rules like any other crawler. Blocked bots get `Disallow: /`.
 	 */
 	public function filter_robots_txt( string $output, $public ): string {
 		if ( ! $public ) {
@@ -97,10 +102,8 @@ class SWPS_AI_Bots {
 
 		$lines = array( '', '# AI crawlers — managed by StrataWP SEO' );
 
-		foreach ( $allowed as $token ) {
-			$lines[] = '';
-			$lines[] = 'User-agent: ' . $token;
-			$lines[] = 'Allow: /';
+		if ( ! empty( $allowed ) ) {
+			$lines[] = '# Allowed, following the User-agent: * rules: ' . implode( ', ', $allowed );
 		}
 
 		foreach ( $blocked as $token ) {

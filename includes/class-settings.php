@@ -398,7 +398,7 @@ class SWPS_Settings {
 			array(
 				'options'     => $bot_options,
 				'default'     => array_keys( $bot_options ),
-				'description' => __( 'Allowed bots get an explicit Allow rule in robots.txt; unchecked known bots get a Disallow. View the result at <code>/robots.txt</code>.', 'stratawp-seo' ),
+				'description' => __( 'Allowed bots follow the same robots.txt rules as every other crawler; unchecked known bots get a Disallow. View the result at <code>/robots.txt</code>.', 'stratawp-seo' ),
 			)
 		);
 

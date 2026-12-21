@@ -217,7 +217,7 @@ It can replace Yoast/RankMath/AIOSEO outright, or coexist with them (schema and 
 = AI Crawlers & llms.txt =
 
 * **AI bot allowlist** — checkbox grid for 15 known AI crawlers (GPTBot, ClaudeBot, PerplexityBot, Google-Extended, etc.)
-* **robots.txt injection** — allowed bots get explicit Allow rules; unchecked known bots get Disallow
+* **robots.txt injection** — allowed bots follow the same rules as every other crawler; unchecked known bots get Disallow
 * **Dynamic llms.txt** — served at /llms.txt, built from your site description and posts/pages/categories with one-line summaries
 
 = Crawlers & Files (v4.2) =
