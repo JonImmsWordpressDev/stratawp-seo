@@ -243,6 +243,8 @@ class SWPS_AI_Bots {
 			)
 		);
 
+		$posts = array_filter( $posts, array( $this, 'is_listable' ) );
+
 		if ( ! empty( $posts ) ) {
 			$out .= "## Posts\n";
 			foreach ( $posts as $post ) {
@@ -265,7 +267,7 @@ class SWPS_AI_Bots {
 		$front_id = (int) get_option( 'page_on_front' );
 		$pages    = array_filter(
 			$pages,
-			static fn( $p ) => (int) $p->ID !== $front_id
+			fn( $p ) => (int) $p->ID !== $front_id && $this->is_listable( $p )
 		);
 
 		if ( ! empty( $pages ) ) {
@@ -285,6 +287,10 @@ class SWPS_AI_Bots {
 				'order'      => 'DESC',
 			)
 		);
+		$cats = array_filter(
+			$cats,
+			static fn( $cat ) => SWPS_Sitemap_Manager::is_term_indexable( (int) $cat->term_id, 'category' )
+		);
 		if ( ! empty( $cats ) ) {
 			$out .= "## Categories\n";
 			foreach ( $cats as $cat ) {
@@ -303,6 +309,8 @@ class SWPS_AI_Bots {
 	 * of the front page, top-level pages, and recent posts. Used by AI systems
 	 * (e.g. Perplexity) that prefer full prose over crawling each page.
 	 * Password-protected posts and pages are left out: their body is hidden.
+	 * So is anything the sitemap leaves out (noindex, sitemap-excluded, or
+	 * canonicalized to another URL).
 	 */
 	public function generate_llms_full_txt(): string {
 		$out  = $this->generate_llms_txt();
@@ -342,7 +350,7 @@ class SWPS_AI_Bots {
 
 		foreach ( $all_ids as $id ) {
 			$post = get_post( $id );
-			if ( ! $post || SWPS_Hooks::is_protected( $post ) ) {
+			if ( ! $post || SWPS_Hooks::is_protected( $post ) || ! SWPS_Sitemap_Manager::is_post_indexable( $post ) ) {
 				continue;
 			}
 			$title = $this->collapse_whitespace( wp_strip_all_tags( get_the_title( $post ) ) );
@@ -353,6 +361,20 @@ class SWPS_AI_Bots {
 		}
 
 		return apply_filters( 'swps_llms_full_txt_content', $out );
+	}
+
+	/**
+	 * Whether llms.txt may list a post or page: the sitemap's rules, except that
+	 * password-protected posts are still listed by title (#224).
+	 *
+	 * @param WP_Post $post Post or page.
+	 */
+	private function is_listable( WP_Post $post ): bool {
+		if ( '' !== (string) $post->post_password ) {
+			$post                = clone $post;
+			$post->post_password = '';
+		}
+		return SWPS_Sitemap_Manager::is_post_indexable( $post );
 	}
 
 	/**

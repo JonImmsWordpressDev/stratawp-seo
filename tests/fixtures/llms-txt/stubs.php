@@ -4,7 +4,8 @@
  * separate process, so they never collide with other suite stubs.
  *
  * State lives in $GLOBALS['swps_llms']: 'posts' (ID => WP_Post), 'meta'
- * (ID => key => value) and 'options' (name => value). get_posts() returns the
+ * (ID => key => value), 'options' (name => value), and the optional
+ * 'categories' (list of term objects) and 'term_meta' (ID => key => value). get_posts() returns the
  * published posts of the queried type, protected ones included, the way
  * WP_Query does when the query does not pass has_password.
  *
@@ -17,6 +18,7 @@ if ( ! class_exists( 'WP_Post' ) ) {
 		public $ID            = 0;
 		public $post_title    = '';
 		public $post_type     = 'post';
+		public $post_status   = 'publish';
 		public $post_password = '';
 		public $post_excerpt  = '';
 		public $post_content  = '';
@@ -69,7 +71,19 @@ function get_permalink( $post = 0 ) {
 	return 'https://example.com/?p=' . $post->ID;
 }
 function get_categories( $args = array() ) {
-	return array();
+	return $GLOBALS['swps_llms']['categories'] ?? array();
+}
+function get_category_link( $term_id ) {
+	return 'https://example.com/?cat=' . $term_id;
+}
+function get_term_meta( $id, $key = '', $single = false ) {
+	return $GLOBALS['swps_llms']['term_meta'][ $id ][ $key ] ?? '';
+}
+function get_term_link( $term, $taxonomy = '' ) {
+	return 'https://example.com/?cat=' . $term;
+}
+function is_wp_error( $thing ) {
+	return false;
 }
 function apply_filters( $hook_name, $value, ...$args ) {
 	return $value;
