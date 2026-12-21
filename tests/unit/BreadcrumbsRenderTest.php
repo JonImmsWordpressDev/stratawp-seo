@@ -121,4 +121,76 @@ class BreadcrumbsRenderTest extends TestCase {
 		$this->assertSame( array(), $GLOBALS['swps_crumbs']['styles'] );
 		$this->assertSame( array(), $GLOBALS['swps_crumbs']['enqueued'] );
 	}
+
+	/**
+	 * Set up a singular request for post 12 "Child" of $type, whose parent is
+	 * 11 "Parent" (itself under 10 "Grandparent" when $depth is 2).
+	 */
+	private function singular( string $type, bool $hierarchical, bool $has_archive, int $depth = 1 ): void {
+		$GLOBALS['swps_crumbs']['post_types'][ $type ] = (object) array(
+			'hierarchical' => $hierarchical,
+			'has_archive'  => $has_archive,
+			'labels'       => (object) array( 'name' => 'Docs' ),
+		);
+		$GLOBALS['swps_crumbs']['post']    = (object) array(
+			'ID'          => 12,
+			'post_type'   => $type,
+			'post_parent' => 11,
+			'post_title'  => 'Child',
+		);
+		$GLOBALS['swps_crumbs']['parents'] = array( 12 => 11 );
+		$GLOBALS['swps_crumbs']['titles']  = array(
+			10 => 'Grandparent',
+			11 => 'Parent',
+		);
+		if ( 2 === $depth ) {
+			$GLOBALS['swps_crumbs']['parents'][11] = 10;
+		}
+	}
+
+	/**
+	 * Visible crumb labels, in order.
+	 *
+	 * @return string[]
+	 */
+	private function labels(): array {
+		$labels = array();
+		foreach ( $this->list_element( $this->render() )->getElementsByTagName( 'li' ) as $li ) {
+			$labels[] = trim( $li->getElementsByTagName( 'span' )->item( 0 )->textContent );
+		}
+		return $labels;
+	}
+
+	public function test_hierarchical_cpt_child_shows_its_parents_after_the_archive(): void {
+		$this->singular( 'docs', true, true, 2 );
+
+		$this->assertSame( array( 'Home', 'Docs', 'Grandparent', 'Parent', 'Child' ), $this->labels() );
+		$this->assertStringContainsString( '<a itemprop="item" href="https://example.test/p/11/"><span itemprop="name">Parent</span></a>', $this->render() );
+	}
+
+	public function test_hierarchical_cpt_without_archive_shows_its_parents(): void {
+		$this->singular( 'docs', true, false );
+
+		$this->assertSame( array( 'Home', 'Parent', 'Child' ), $this->labels() );
+	}
+
+	public function test_child_page_still_shows_its_parents(): void {
+		$this->singular( 'page', true, false, 2 );
+
+		$this->assertSame( array( 'Home', 'Grandparent', 'Parent', 'Child' ), $this->labels() );
+	}
+
+	public function test_non_hierarchical_cpt_ignores_post_parent(): void {
+		$this->singular( 'docs', false, true );
+
+		$this->assertSame( array( 'Home', 'Docs', 'Child' ), $this->labels() );
+	}
+
+	public function test_top_level_hierarchical_post_has_no_parent_crumbs(): void {
+		$this->singular( 'docs', true, true );
+		$GLOBALS['swps_crumbs']['post']->post_parent = 0;
+		$GLOBALS['swps_crumbs']['parents']           = array();
+
+		$this->assertSame( array( 'Home', 'Docs', 'Child' ), $this->labels() );
+	}
 }

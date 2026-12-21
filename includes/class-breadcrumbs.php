@@ -141,17 +141,6 @@ class SWPS_Breadcrumbs {
 				return $crumbs;
 			}
 
-			// Hierarchical pages: add parent chain.
-			if ( is_page() && $post->post_parent ) {
-				$ancestors = array_reverse( get_post_ancestors( $post ) );
-				foreach ( $ancestors as $ancestor_id ) {
-					$crumbs[] = array(
-						'label' => get_the_title( $ancestor_id ),
-						'url'   => get_permalink( $ancestor_id ),
-					);
-				}
-			}
-
 			// Posts: add primary category.
 			if ( 'post' === $post->post_type ) {
 				// Same resolution as the JSON-LD breadcrumb path in SWPS_Schema
@@ -172,6 +161,18 @@ class SWPS_Breadcrumbs {
 					'label' => $post_type->labels->name,
 					'url'   => get_post_type_archive_link( $post->post_type ),
 				);
+			}
+
+			// Hierarchical types (pages and CPTs): add the parent chain after
+			// the archive, in the same order as the JSON-LD trail in SWPS_Schema.
+			if ( $post_type && $post_type->hierarchical && $post->post_parent ) {
+				$ancestors = array_reverse( get_post_ancestors( $post ) );
+				foreach ( $ancestors as $ancestor_id ) {
+					$crumbs[] = array(
+						'label' => get_the_title( $ancestor_id ),
+						'url'   => get_permalink( $ancestor_id ),
+					);
+				}
 			}
 
 			// Current post — use breadcrumb title override if set.
