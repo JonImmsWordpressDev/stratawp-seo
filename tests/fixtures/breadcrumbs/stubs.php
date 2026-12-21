@@ -5,8 +5,10 @@
  *
  * State lives in $GLOBALS['swps_crumbs']: 'options' (name => value),
  * 'filters' (hook => callable), 'styles' (handle => inline CSS), 'enqueued',
- * 'is_home', 'is_front_page' (bools), 'titles' (id => title) and 'meta'
- * (id => key => value).
+ * 'is_home', 'is_front_page' (bools), 'titles' (id => title), 'meta'
+ * (id => key => value), and for singular views 'post' (the queried WP_Post
+ * stand-in), 'post_types' (name => object) and 'parents' (id => parent id).
+ * Without 'post' the request is a tag archive.
  *
  * @package StrataWP_SEO
  */
@@ -36,13 +38,34 @@ function get_post_meta( $id, $key = '', $single = false ) {
 	return $GLOBALS['swps_crumbs']['meta'][ $id ][ $key ] ?? '';
 }
 function is_singular() {
-	return false;
+	return isset( $GLOBALS['swps_crumbs']['post'] );
+}
+function get_queried_object() {
+	return $GLOBALS['swps_crumbs']['post'] ?? null;
+}
+function get_post_type_object( $post_type ) {
+	return $GLOBALS['swps_crumbs']['post_types'][ $post_type ] ?? null;
+}
+function get_post_type_archive_link( $post_type ) {
+	return 'https://example.test/' . $post_type . '/';
+}
+function get_post_ancestors( $post ) {
+	$ancestors = array();
+	$id        = $GLOBALS['swps_crumbs']['parents'][ $post->ID ] ?? 0;
+	while ( $id ) {
+		$ancestors[] = $id;
+		$id          = $GLOBALS['swps_crumbs']['parents'][ $id ] ?? 0;
+	}
+	return $ancestors;
+}
+function get_permalink( $post = 0 ) {
+	return 'https://example.test/p/' . (int) $post . '/';
 }
 function is_category() {
 	return false;
 }
 function is_tag() {
-	return true;
+	return ! isset( $GLOBALS['swps_crumbs']['post'] );
 }
 function single_tag_title( $prefix = '', $display = true ) {
 	return 'News';
