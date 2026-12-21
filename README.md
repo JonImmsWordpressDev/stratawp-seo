@@ -128,7 +128,7 @@ This is the part Yoast doesn't have: a full pipeline for getting your content **
 - **Question demand mining** — a weekly GSC cron finds real question queries your pages get impressions for but don't answer, feeds Q&A inserts into AEO proposals, and queues uncovered questions as topic suggestions
 
 #### AI Crawler Access & llms.txt
-- **AI bot allowlist** — robots.txt `Allow`/`Disallow` rules for 15 known AI crawlers (GPTBot, ClaudeBot, PerplexityBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, …)
+- **AI bot allowlist** — robots.txt `Disallow` rules for the known AI crawlers you turn off (GPTBot, ClaudeBot, PerplexityBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, …)
 - **Dynamic llms.txt** at `/llms.txt`, built from your posts/pages/categories with one-line summaries — plus an in-admin editor for both `/llms.txt` (Auto/Custom) and `/robots.txt` (Auto/Append/Replace)
 - **IndexNow integration** — auto-generated verification key served at `/{key}.txt`; auto-submit on the post/term lifecycle with a 60-second debounce, per-post "Submit now" and bulk "Resubmit all", a dedicated panel on the Sitemaps screen, and a recent-activity log (auto-paused on non-production; Google does not participate in IndexNow)
 
@@ -864,7 +864,7 @@ These are the defaults. Generate Content's Featured image checkbox and In-conten
 
 | Setting | Description |
 |---|---|
-| **Allowed AI Bots** | Multi-checkbox of 15 known crawlers. Allowed bots get an explicit `Allow: /` rule in robots.txt; unchecked known bots get `Disallow: /` |
+| **Allowed AI Bots** | Multi-checkbox of 15 known crawlers. Allowed bots follow the same robots.txt rules as every other crawler (listed in a comment); unchecked known bots get `Disallow: /` |
 | **Generate llms.txt** | Serve a dynamic `llms.txt` at `/llms.txt` (overrides Yoast/other plugin output) |
 
 ### Crawler Verification (AI Crawlers tab)
@@ -1504,7 +1504,7 @@ SWPS_Image_Provider (abstract)
 
 ### AI Crawler Allowlist (`SWPS_AI_Bots`)
 
-- Hooks `robots_txt` filter at priority 100, appends a `# AI crawlers — managed by StrataWP SEO` block with `Allow: /` per allowed bot and `Disallow: /` for known bots the user has unchecked.
+- Hooks `robots_txt` filter at priority 100, appends a `# AI crawlers — managed by StrataWP SEO` block: a comment listing the allowed bots (no group of their own, so they keep the `User-agent: *` rules) and a `Disallow: /` group for each known bot the user has unchecked.
 - Default behavior (no option saved): all 15 known bots are allowed.
 - Option name: `swps_ai_bots_allowed` (array of bot keys from `SWPS_AI_Bots::KNOWN_BOTS`).
 
@@ -1773,7 +1773,7 @@ No — GSC integration is optional. On-site analytics works entirely without it.
 
 ### What does the AI Crawlers feature actually do?
 
-Two things: (1) writes `Allow: /` rules in robots.txt for the AI bots you've checked, and (2) serves a dynamic `llms.txt` at `/llms.txt` — a markdown index of your site that AI agents read instead of crawling everything. This dramatically improves how often your content shows up in ChatGPT, Claude, Perplexity, and Google AI Overviews.
+Two things: (1) writes `Disallow: /` rules in robots.txt for the known AI bots you've unchecked (checked bots follow your normal robots.txt rules), and (2) serves a dynamic `llms.txt` at `/llms.txt` — a markdown index of your site that AI agents read instead of crawling everything. This dramatically improves how often your content shows up in ChatGPT, Claude, Perplexity, and Google AI Overviews.
 
 ### How does IndexNow batch submission work?
 
