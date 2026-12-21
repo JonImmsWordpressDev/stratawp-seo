@@ -4,7 +4,9 @@
  * separate process, so they never collide with other suite stubs.
  *
  * State lives in $GLOBALS['swps_crumbs']: 'options' (name => value),
- * 'filters' (hook => callable), 'styles' (handle => inline CSS), 'enqueued'.
+ * 'filters' (hook => callable), 'styles' (handle => inline CSS), 'enqueued',
+ * 'is_home', 'is_front_page' (bools), 'titles' (id => title) and 'meta'
+ * (id => key => value).
  *
  * @package StrataWP_SEO
  */
@@ -22,7 +24,16 @@ function apply_filters( $hook, $value, ...$args ) {
 }
 function add_shortcode( $tag, $cb ) {}
 function is_front_page() {
-	return false;
+	return ! empty( $GLOBALS['swps_crumbs']['is_front_page'] );
+}
+function is_home() {
+	return ! empty( $GLOBALS['swps_crumbs']['is_home'] );
+}
+function get_the_title( $post = 0 ) {
+	return $GLOBALS['swps_crumbs']['titles'][ (int) $post ] ?? '';
+}
+function get_post_meta( $id, $key = '', $single = false ) {
+	return $GLOBALS['swps_crumbs']['meta'][ $id ][ $key ] ?? '';
 }
 function is_singular() {
 	return false;

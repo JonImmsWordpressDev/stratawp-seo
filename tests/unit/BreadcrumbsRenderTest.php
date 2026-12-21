@@ -85,6 +85,34 @@ class BreadcrumbsRenderTest extends TestCase {
 		$this->assertSame( 1, substr_count( $css, '.site-trail ol{' ) );
 	}
 
+	public function test_posts_page_names_itself_as_the_current_crumb(): void {
+		$GLOBALS['swps_crumbs']['is_home']                   = true;
+		$GLOBALS['swps_crumbs']['options']['page_for_posts'] = 12;
+		$GLOBALS['swps_crumbs']['titles'][12]                = 'Blog';
+		$html = $this->render();
+
+		$this->assertStringContainsString( '<a itemprop="item" href="https://example.test/"><span itemprop="name">Home</span></a>', $html );
+		$this->assertStringContainsString( '<span itemprop="name" aria-current="page">Blog</span>', $html );
+		$this->assertSame( 1, substr_count( $html, 'aria-current' ) );
+		$this->assertStringContainsString( '<meta itemprop="position" content="2">', $html );
+	}
+
+	public function test_posts_page_uses_its_breadcrumb_title(): void {
+		$GLOBALS['swps_crumbs']['is_home']                         = true;
+		$GLOBALS['swps_crumbs']['options']['page_for_posts']       = 12;
+		$GLOBALS['swps_crumbs']['titles'][12]                      = 'Our Latest News and Articles';
+		$GLOBALS['swps_crumbs']['meta'][12]['_swps_breadcrumb_title'] = 'Latest';
+
+		$this->assertStringContainsString( '<span itemprop="name" aria-current="page">Latest</span>', $this->render() );
+	}
+
+	public function test_front_page_still_prints_nothing(): void {
+		$GLOBALS['swps_crumbs']['is_home']       = true;
+		$GLOBALS['swps_crumbs']['is_front_page'] = true;
+
+		$this->assertSame( '', $this->render() );
+	}
+
 	public function test_filter_can_drop_the_styles(): void {
 		$GLOBALS['swps_crumbs']['filters']['swps_breadcrumbs_css'] = static fn() => '';
 		$html = $this->render();

@@ -181,6 +181,16 @@ class SWPS_Breadcrumbs {
 				'url'   => '',
 			);
 
+		} elseif ( is_home() && ! is_front_page() ) {
+			// Posts page under a static front page: name it like a page.
+			$posts_page = (int) get_option( 'page_for_posts' );
+			if ( $posts_page > 0 ) {
+				$breadcrumb_title = get_post_meta( $posts_page, '_swps_breadcrumb_title', true );
+				$crumbs[]         = array(
+					'label' => ! empty( $breadcrumb_title ) ? $breadcrumb_title : get_the_title( $posts_page ),
+					'url'   => '',
+				);
+			}
 		} elseif ( is_category() ) {
 			$term = get_queried_object();
 			// Parent categories.
