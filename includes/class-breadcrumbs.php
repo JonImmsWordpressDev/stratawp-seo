@@ -194,18 +194,12 @@ class SWPS_Breadcrumbs {
 			}
 		} elseif ( is_category() ) {
 			$term = get_queried_object();
-			// Parent categories.
-			if ( $term->parent ) {
-				$ancestors = array_reverse( get_ancestors( $term->term_id, 'category' ) );
-				foreach ( $ancestors as $ancestor_id ) {
-					$ancestor = get_term( $ancestor_id, 'category' );
-					if ( $ancestor ) {
-						$crumbs[] = array(
-							'label' => $ancestor->name,
-							'url'   => get_category_link( $ancestor_id ),
-						);
-					}
-				}
+			// Parent categories, shared with the JSON-LD trail in SWPS_Schema.
+			foreach ( SWPS_Hooks::term_ancestors( $term ) as $ancestor ) {
+				$crumbs[] = array(
+					'label' => $ancestor->name,
+					'url'   => get_category_link( $ancestor->term_id ),
+				);
 			}
 			$crumbs[] = array(
 				'label' => $term->name,
@@ -219,7 +213,18 @@ class SWPS_Breadcrumbs {
 			);
 
 		} elseif ( is_tax() ) {
-			$term     = get_queried_object();
+			$term = get_queried_object();
+			// Parent terms of hierarchical custom taxonomies.
+			foreach ( SWPS_Hooks::term_ancestors( $term ) as $ancestor ) {
+				$link = get_term_link( $ancestor );
+				if ( is_wp_error( $link ) ) {
+					continue;
+				}
+				$crumbs[] = array(
+					'label' => $ancestor->name,
+					'url'   => $link,
+				);
+			}
 			$crumbs[] = array(
 				'label' => $term->name,
 				'url'   => '',
