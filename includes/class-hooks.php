@@ -341,6 +341,33 @@ class SWPS_Hooks {
 	}
 
 	/**
+	 * A term's parent terms, root first.
+	 *
+	 * Shared by the breadcrumbs and the BreadcrumbList schema, so both trails
+	 * show the same parents. Empty for a top-level term and for terms in flat
+	 * taxonomies such as tags.
+	 *
+	 * @param WP_Term|object $term Term object.
+	 * @return object[] Ancestor terms, oldest first.
+	 */
+	public static function term_ancestors( $term ): array {
+		if ( ! is_object( $term ) || empty( $term->term_id ) || empty( $term->taxonomy ) ) {
+			return array();
+		}
+		if ( ! is_taxonomy_hierarchical( $term->taxonomy ) ) {
+			return array();
+		}
+		$ancestors = array();
+		foreach ( array_reverse( get_ancestors( (int) $term->term_id, $term->taxonomy, 'taxonomy' ) ) as $ancestor_id ) {
+			$ancestor = get_term( (int) $ancestor_id, $term->taxonomy );
+			if ( is_object( $ancestor ) && ! is_wp_error( $ancestor ) ) {
+				$ancestors[] = $ancestor;
+			}
+		}
+		return $ancestors;
+	}
+
+	/**
 	 * Pick the primary category from a post's categories.
 	 *
 	 * Returns the first category whose term_id equals the first non-empty

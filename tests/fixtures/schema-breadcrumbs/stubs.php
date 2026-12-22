@@ -4,7 +4,8 @@
  * test's separate process, so they never collide with other suite stubs.
  *
  * State lives in $GLOBALS['swps_bc']: 'post', 'post_type', 'posts'
- * (id => WP_Post), 'meta' (id => key => value).
+ * (id => WP_Post), 'meta' (id => key => value), and for term archives
+ * 'archive' (the queried taxonomy) and 'queried' (the queried term).
  *
  * @package StrataWP_SEO
  */
@@ -42,13 +43,17 @@ function is_page() {
 	return is_singular( 'page' );
 }
 function is_category() {
-	return false;
+	return 'category' === ( $GLOBALS['swps_bc']['archive'] ?? '' );
 }
 function is_tag() {
-	return false;
+	return 'post_tag' === ( $GLOBALS['swps_bc']['archive'] ?? '' );
 }
 function is_tax() {
-	return false;
+	$archive = $GLOBALS['swps_bc']['archive'] ?? '';
+	return '' !== $archive && 'category' !== $archive && 'post_tag' !== $archive;
+}
+function get_queried_object() {
+	return $GLOBALS['swps_bc']['queried'] ?? null;
 }
 function is_author() {
 	return false;

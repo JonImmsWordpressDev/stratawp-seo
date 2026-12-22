@@ -675,6 +675,17 @@ class SWPS_Schema {
 		} elseif ( is_category() || is_tag() || is_tax() ) {
 			$term = get_queried_object();
 			if ( $term ) {
+				// Parent terms first, as in the HTML trail (SWPS_Breadcrumbs).
+				foreach ( SWPS_Hooks::term_ancestors( $term ) as $ancestor ) {
+					$link = get_term_link( $ancestor );
+					if ( is_wp_error( $link ) ) {
+						continue;
+					}
+					$items[] = array(
+						'name' => $ancestor->name,
+						'url'  => $link,
+					);
+				}
 				$items[] = array(
 					'name' => $term->name,
 					'url'  => get_term_link( $term ),

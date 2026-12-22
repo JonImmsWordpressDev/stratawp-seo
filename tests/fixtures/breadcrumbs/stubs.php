@@ -8,7 +8,9 @@
  * 'is_home', 'is_front_page' (bools), 'titles' (id => title), 'meta'
  * (id => key => value), and for singular views 'post' (the queried WP_Post
  * stand-in), 'post_types' (name => object) and 'parents' (id => parent id).
- * Without 'post' the request is a tag archive.
+ * For a term archive, 'term' is the queried term (a category archive when
+ * its taxonomy is 'category', otherwise a custom taxonomy archive). Without
+ * 'post' or 'term' the request is a tag archive.
  *
  * @package StrataWP_SEO
  */
@@ -41,7 +43,7 @@ function is_singular() {
 	return isset( $GLOBALS['swps_crumbs']['post'] );
 }
 function get_queried_object() {
-	return $GLOBALS['swps_crumbs']['post'] ?? null;
+	return $GLOBALS['swps_crumbs']['post'] ?? $GLOBALS['swps_crumbs']['term'] ?? null;
 }
 function get_post_type_object( $post_type ) {
 	return $GLOBALS['swps_crumbs']['post_types'][ $post_type ] ?? null;
@@ -62,10 +64,13 @@ function get_permalink( $post = 0 ) {
 	return 'https://example.test/p/' . (int) $post . '/';
 }
 function is_category() {
-	return false;
+	return 'category' === ( $GLOBALS['swps_crumbs']['term']->taxonomy ?? '' );
 }
 function is_tag() {
-	return ! isset( $GLOBALS['swps_crumbs']['post'] );
+	return ! isset( $GLOBALS['swps_crumbs']['post'] ) && ! isset( $GLOBALS['swps_crumbs']['term'] );
+}
+function is_tax() {
+	return isset( $GLOBALS['swps_crumbs']['term'] ) && ! is_category();
 }
 function single_tag_title( $prefix = '', $display = true ) {
 	return 'News';
