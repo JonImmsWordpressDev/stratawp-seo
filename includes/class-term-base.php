@@ -157,6 +157,10 @@ class SWPS_Term_Base {
 		if ( 0 !== strpos( $link, $prefix ) ) {
 			return $link;
 		}
+		$term = $term instanceof WP_Term ? $term : get_term( (int) ( $term->term_id ?? 0 ), (string) $taxonomy );
+		if ( $term instanceof WP_Term && null !== self::shadowed_by( $term ) ) {
+			return $link;
+		}
 		return home_url( '/' . substr( $link, strlen( $prefix ) ) );
 	}
 
@@ -220,6 +224,9 @@ class SWPS_Term_Base {
 		if ( ! $term instanceof WP_Term || ! in_array( $term->taxonomy, self::enabled_taxonomies(), true ) ) {
 			return null;
 		}
+		if ( null !== self::shadowed_by( $term ) ) {
+			return null;
+		}
 
 		global $wp;
 		$request = trim( isset( $wp->request ) ? (string) $wp->request : '', '/' );
@@ -248,9 +255,11 @@ class SWPS_Term_Base {
 	}
 
 	/**
-	 * Terms of enabled taxonomies whose base-less URL is owned by a page or post.
+	 * Terms of enabled taxonomies whose base-less URL is owned by a page, a
+	 * post, or a term of an earlier enabled taxonomy. `owner` names that
+	 * taxonomy for a term collision and is empty for a page or post.
 	 *
-	 * @return array<int, array{taxonomy: string, name: string, path: string}>
+	 * @return array<int, array{taxonomy: string, name: string, path: string, owner: string}>
 	 */
 	public static function collisions(): array {
 		$out = array();
@@ -266,17 +275,55 @@ class SWPS_Term_Base {
 				continue;
 			}
 			foreach ( $terms as $term ) {
-				$path = self::term_path( $term );
-				if ( self::content_exists( $path ) ) {
+				$path  = self::term_path( $term );
+				$owner = self::content_exists( $path ) ? '' : self::shadowed_by( $term );
+				if ( null !== $owner ) {
 					$out[] = array(
 						'taxonomy' => $taxonomy,
 						'name'     => $term->name,
 						'path'     => $path,
+						'owner'    => (string) $owner,
 					);
 				}
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * The earlier enabled taxonomy whose term already owns this term's
+	 * base-less path, or null. resolve_request() tries taxonomies in
+	 * enabled_taxonomies() order, so the first one with a matching term wins
+	 * and a later term with the same path keeps its base.
+	 *
+	 * @param WP_Term $term Term of an enabled taxonomy.
+	 */
+	private static function shadowed_by( WP_Term $term ): ?string {
+		static $cache = array();
+
+		$earlier = array();
+		foreach ( self::enabled_taxonomies() as $taxonomy ) {
+			if ( $taxonomy === $term->taxonomy ) {
+				break;
+			}
+			$earlier[] = $taxonomy;
+		}
+		if ( array() === $earlier ) {
+			return null;
+		}
+
+		$path = self::term_path( $term );
+		$key  = wp_cache_get_last_changed( 'terms' ) . '|' . implode( ',', $earlier ) . '|' . $path;
+		if ( ! array_key_exists( $key, $cache ) ) {
+			$cache[ $key ] = null;
+			foreach ( $earlier as $taxonomy ) {
+				if ( self::term_from_path( $path, $taxonomy ) ) {
+					$cache[ $key ] = $taxonomy;
+					break;
+				}
+			}
+		}
+		return $cache[ $key ];
 	}
 
 	/**

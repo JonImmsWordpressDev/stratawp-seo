@@ -154,6 +154,47 @@ class TermBaseTest extends WP_UnitTestCase {
 		$this->assertSame( home_url( '/news/local/' ), redirect_canonical( $query_url, false ) );
 	}
 
+	public function test_a_later_taxonomy_term_with_a_taken_path_keeps_its_base(): void {
+		register_taxonomy(
+			'topic',
+			'post',
+			array(
+				'public'       => true,
+				'hierarchical' => true,
+				'rewrite'      => array( 'slug' => 'topic' ),
+				'query_var'    => 'topic',
+			)
+		);
+		$GLOBALS['wp_rewrite']->flush_rules();
+		update_option( SWPS_Term_Base::OPTION, array( 'category', 'topic' ) );
+
+		$topic = self::factory()->term->create( array( 'taxonomy' => 'topic', 'slug' => 'news', 'name' => 'News topic' ) );
+		$other = self::factory()->term->create( array( 'taxonomy' => 'topic', 'slug' => 'events' ) );
+		wp_set_object_terms( self::factory()->post->create(), array( $topic, $other ), 'topic' );
+
+		$this->assertSame( home_url( '/news/' ), get_term_link( $this->parent ), 'the first taxonomy keeps the base-less URL' );
+		$this->assertSame( home_url( '/topic/news/' ), get_term_link( $topic ), 'the shadowed term keeps its base' );
+		$this->assertSame( home_url( '/events/' ), get_term_link( $other ), 'an unshared slug still drops the base' );
+
+		$this->go_to( home_url( '/news/' ) );
+		$this->assertTrue( is_category( $this->parent ) );
+
+		$this->go_to( home_url( '/topic/news/' ) );
+		$this->assertTrue( is_tax( 'topic', $topic ) );
+		$this->assertNull( stratawp_seo()->term_base->based_url_target(), 'the shadowed term must not redirect to the other archive' );
+
+		$this->go_to( home_url( '/topic/events/' ) );
+		$this->assertSame( home_url( '/events/' ), stratawp_seo()->term_base->based_url_target() );
+
+		$collisions = SWPS_Term_Base::collisions();
+		$this->assertCount( 1, $collisions );
+		$this->assertSame( 'topic', $collisions[0]['taxonomy'] );
+		$this->assertSame( 'news', $collisions[0]['path'] );
+		$this->assertSame( 'category', $collisions[0]['owner'] );
+
+		unregister_taxonomy( 'topic' );
+	}
+
 	public function test_sanitize_keeps_only_eligible_taxonomies(): void {
 		$this->assertSame( array( 'category' ), SWPS_Term_Base::sanitize( array( 'category', 'post_tag', 'nope' ) ) );
 		$this->assertSame( array(), SWPS_Term_Base::sanitize( null ) );
