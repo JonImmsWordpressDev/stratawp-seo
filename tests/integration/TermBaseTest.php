@@ -107,6 +107,44 @@ class TermBaseTest extends WP_UnitTestCase {
 		$this->assertNull( stratawp_seo()->term_base->based_url_target(), 'no redirect while off' );
 	}
 
+	public function test_resolves_uppercase_octets_and_capitals_like_core(): void {
+		$photo = self::factory()->category->create( array( 'name' => '写真' ) );
+		$post  = self::factory()->post->create();
+		wp_set_post_categories( $post, array( $photo ) );
+		$this->assertSame( home_url( '/%e5%86%99%e7%9c%9f/' ), get_term_link( $photo ) );
+
+		$this->go_to( home_url( '/%E5%86%99%E7%9C%9F/' ) );
+		$this->assertTrue( is_category( $photo ), 'uppercase octets' );
+		$this->assertFalse( is_404() );
+
+		$this->go_to( home_url( '/News/' ) );
+		$this->assertTrue( is_category( $this->parent ), 'capitalized slug' );
+		$this->assertFalse( is_404() );
+
+		$this->go_to( home_url( '/News/Local/page/2/' ) );
+		$this->assertTrue( is_category( $this->child ), 'capitalized child, paged' );
+		$this->assertSame( 2, (int) get_query_var( 'paged' ) );
+	}
+
+	public function test_old_base_urls_redirect_to_the_canonical_path(): void {
+		$photo = self::factory()->category->create( array( 'name' => '写真' ) );
+		$post  = self::factory()->post->create();
+		wp_set_post_categories( $post, array( $photo ) );
+
+		$this->go_to( home_url( '/category/%E5%86%99%E7%9C%9F/' ) );
+		$this->assertTrue( is_category( $photo ) );
+		$this->assertSame( home_url( '/%e5%86%99%e7%9c%9f/' ), stratawp_seo()->term_base->based_url_target() );
+
+		$this->go_to( home_url( '/category/News/' ) );
+		$this->assertSame( home_url( '/news/' ), stratawp_seo()->term_base->based_url_target() );
+
+		$this->go_to( home_url( '/category/News/Local/page/2/' ) );
+		$this->assertSame( home_url( '/news/local/page/2/' ), stratawp_seo()->term_base->based_url_target() );
+
+		$this->go_to( home_url( '/category/news/feed/' ) );
+		$this->assertSame( home_url( '/news/feed/' ), stratawp_seo()->term_base->based_url_target() );
+	}
+
 	public function test_core_canonical_redirect_leaves_the_new_url_alone(): void {
 		$this->go_to( home_url( '/news/local/' ) );
 		$this->assertNull( redirect_canonical( home_url( '/news/local/' ), false ) );
