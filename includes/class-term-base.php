@@ -231,8 +231,15 @@ class SWPS_Term_Base {
 		if ( '' === $rest ) {
 			return null;
 		}
+		$parsed = self::parse_path( $rest );
+		if ( null === $parsed ) {
+			return null;
+		}
 
-		$target = home_url( '/' . user_trailingslashit( $rest ) );
+		// Build from the term's own path, not the raw request, so a
+		// capitalized or uppercase-encoded old URL lands on the URL that resolves.
+		$suffix = substr( trim( $rest, '/' ), strlen( $parsed['path'] ) );
+		$target = home_url( '/' . user_trailingslashit( self::term_path( $term ) . $suffix ) );
 		$query  = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passed through to a same-site URL only.
 		if ( '' !== $query ) {
 			$target .= '?' . $query;
@@ -299,18 +306,20 @@ class SWPS_Term_Base {
 	}
 
 	/**
-	 * The term whose base-less path is exactly $path, if any.
+	 * The term whose base-less path is $path, if any. Each segment is
+	 * normalized the way core resolves a term query var, so capitals and
+	 * uppercase percent-octets match the stored slugs.
 	 *
 	 * @param string $path     Path without slashes.
 	 * @param string $taxonomy Taxonomy name.
 	 */
 	private static function term_from_path( string $path, string $taxonomy ): ?WP_Term {
-		$slugs = explode( '/', $path );
+		$slugs = array_map( 'sanitize_title_for_query', explode( '/', $path ) );
 		$term  = get_term_by( 'slug', (string) end( $slugs ), $taxonomy );
 		if ( ! $term instanceof WP_Term ) {
 			return null;
 		}
-		return self::term_path( $term ) === $path ? $term : null;
+		return self::term_path( $term ) === implode( '/', $slugs ) ? $term : null;
 	}
 
 	/**
