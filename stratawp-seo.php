@@ -446,6 +446,7 @@ final class StrataWP_SEO {
 	private function __construct() {
 		$this->maybe_migrate_legacy_options();
 		$this->maybe_migrate_qapage_to_faqpage();
+		SWPS_Head_Cleanup::maybe_migrate_oembed_option();
 
 		// Initialize foundation subsystems.
 		$this->cache_manager     = new SWPS_Cache_Manager();
