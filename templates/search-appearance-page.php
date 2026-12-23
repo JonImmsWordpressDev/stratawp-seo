@@ -139,10 +139,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 						if ( $swps_base_collisions ) :
 							?>
 							<div class="notice notice-warning inline" style="margin-top:8px;">
-								<p><?php esc_html_e( 'These terms share a URL with a page or post. The page or post is shown there, so these term archives cannot be reached without the base. Change the term or page slug to fix it.', 'stratawp-seo' ); ?></p>
+								<p><?php esc_html_e( 'These terms share a URL with a page, a post or a term of another taxonomy. A page or post is shown there, so the term archive cannot be reached without the base. A term that loses to another taxonomy\'s term keeps its base in links and is not redirected. Change one of the slugs to fix it.', 'stratawp-seo' ); ?></p>
 								<ul style="list-style:disc;margin-left:20px;">
-									<?php foreach ( $swps_base_collisions as $swps_collision ) : ?>
-										<li><?php echo esc_html( $swps_collision['name'] . ' (/' . $swps_collision['path'] . '/)' ); ?></li>
+									<?php
+									foreach ( $swps_base_collisions as $swps_collision ) :
+										$swps_owner_obj = '' !== $swps_collision['owner'] ? get_taxonomy( $swps_collision['owner'] ) : false;
+										?>
+										<li>
+											<?php
+											if ( $swps_owner_obj ) {
+												/* translators: 1: term name, 2: term path, 3: name of the taxonomy whose term owns the URL */
+												echo esc_html( sprintf( __( '%1$s (/%2$s/): used by %3$s, so this term keeps its base', 'stratawp-seo' ), $swps_collision['name'], $swps_collision['path'], $swps_owner_obj->labels->singular_name ) );
+											} else {
+												echo esc_html( $swps_collision['name'] . ' (/' . $swps_collision['path'] . '/)' );
+											}
+											?>
+										</li>
 									<?php endforeach; ?>
 								</ul>
 							</div>
