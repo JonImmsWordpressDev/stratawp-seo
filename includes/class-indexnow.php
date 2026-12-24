@@ -21,6 +21,11 @@ class SWPS_IndexNow {
 	const MAX_URLS_PER_REQUEST = 10000;
 	const DEBOUNCE_SECONDS    = 60;
 
+	const RETRY_BASE_SECONDS = 600;
+	const RETRY_MAX_SECONDS  = 14400;
+	const MAX_RETRY_ATTEMPTS = 6;
+	const OPT_RETRY          = 'swps_indexnow_retry_attempt';
+
 	const OPT_ENABLED     = 'swps_indexnow_enabled';
 	const OPT_AUTO        = 'swps_indexnow_auto_submit';
 	const OPT_KEY         = 'swps_indexnow_api_key';
@@ -105,7 +110,84 @@ class SWPS_IndexNow {
 			self::append_log( array( 'time' => time(), 'trigger' => 'auto', 'count' => count( $queue ), 'code' => 0, 'result' => 'skipped_env' ) );
 			return;
 		}
-		$this->submit_urls( array_values( $queue ), 'auto' );
+		$urls    = array_values( $queue );
+		$results = $this->submit_urls( $urls, 'auto' );
+		$this->requeue_failed( self::urls_to_retry( $urls, $results ) );
+	}
+
+	/**
+	 * Put URLs from throttled or failed chunks back on the queue and schedule a
+	 * backed-off flush. Gives up after MAX_RETRY_ATTEMPTS failed flushes in a row.
+	 *
+	 * @param string[] $retry URLs to submit again.
+	 */
+	private function requeue_failed( array $retry ): void {
+		if ( empty( $retry ) ) {
+			update_option( self::OPT_RETRY, 0, false );
+			return;
+		}
+		$attempt = (int) get_option( self::OPT_RETRY, 0 ) + 1;
+		if ( $attempt > self::MAX_RETRY_ATTEMPTS ) {
+			update_option( self::OPT_RETRY, 0, false );
+			self::append_log(
+				array(
+					'time'    => time(),
+					'trigger' => 'auto',
+					'count'   => count( $retry ),
+					'code'    => 0,
+					'result'  => 'dropped',
+				)
+			);
+			return;
+		}
+		update_option( self::OPT_RETRY, $attempt, false );
+
+		// Anything enqueued while the request ran stays, ahead of the retried URLs.
+		$queue = get_option( self::OPT_QUEUE, array() );
+		if ( ! is_array( $queue ) ) {
+			$queue = array();
+		}
+		update_option( self::OPT_QUEUE, array_values( array_unique( array_merge( $queue, $retry ) ) ), false );
+		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
+			wp_schedule_single_event( time() + self::retry_delay( $attempt ), self::CRON_HOOK );
+		}
+	}
+
+	/**
+	 * Is a chunk result worth retrying (throttled, server or network error)? Pure.
+	 *
+	 * @param string $result A result label from interpret_response_code(), or 'error'.
+	 */
+	public static function is_retryable_result( string $result ): bool {
+		return in_array( $result, array( 'rate_limited', 'error' ), true );
+	}
+
+	/**
+	 * URLs of the chunks whose result is retryable. Pure.
+	 *
+	 * @param string[] $urls    URLs as passed to submit_urls().
+	 * @param array[]  $results submit_urls()'s return, one {code,result} per chunk.
+	 * @return string[]
+	 */
+	public static function urls_to_retry( array $urls, array $results ): array {
+		$urls  = array_values( array_unique( array_filter( $urls ) ) );
+		$retry = array();
+		foreach ( array_chunk( $urls, self::MAX_URLS_PER_REQUEST ) as $i => $chunk ) {
+			if ( isset( $results[ $i ]['result'] ) && self::is_retryable_result( (string) $results[ $i ]['result'] ) ) {
+				$retry = array_merge( $retry, $chunk );
+			}
+		}
+		return $retry;
+	}
+
+	/**
+	 * Seconds to wait before a retry: doubling from 10 minutes, capped at 4 hours. Pure.
+	 *
+	 * @param int $attempt Retry number, 1-based.
+	 */
+	public static function retry_delay( int $attempt ): int {
+		$attempt = max( 1, $attempt );
+		return (int) min( self::RETRY_MAX_SECONDS, self::RETRY_BASE_SECONDS * ( 2 ** min( $attempt - 1, 10 ) ) );
 	}
 
 	/**
