@@ -871,7 +871,7 @@ These are the defaults. Generate Content's Featured image checkbox and In-conten
 
 | Setting | Description |
 |---|---|
-| **Proxy header** | How to read the client IP: None (REMOTE_ADDR), Cloudflare (CF-Connecting-IP), or X-Forwarded-For (first IP). Set only behind a trusted reverse proxy — the wrong setting allows IP spoofing |
+| **Proxy header** | How to read the client IP: None (REMOTE_ADDR), Cloudflare (CF-Connecting-IP), or X-Forwarded-For (last IP, the one your proxy added; behind more than one proxy, set the `swps_trusted_proxy_hops` filter to the number of proxies). Set only behind a trusted reverse proxy — the wrong setting allows IP spoofing |
 | **Enforcement bots** | Which search bots may receive a 403 when verified-spoofed (default: none) |
 | **Block Spoofed Crawlers** | Master toggle (off by default) for 403 enforcement at `template_redirect`. Fail-open: unverifiable hits always pass through, so a stale IP list can never block the real Googlebot |
 

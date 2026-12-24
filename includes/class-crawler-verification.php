@@ -291,18 +291,35 @@ class SWPS_Crawler_Verification {
 				$xff = isset( $server['HTTP_X_FORWARDED_FOR'] )
 					? (string) $server['HTTP_X_FORWARDED_FOR']
 					: '';
-				if ( '' !== $xff ) {
-					$parts = explode( ',', $xff );
-					$first = trim( $parts[0] );
-					if ( '' !== $first ) {
-						return $first;
-					}
+				if ( '' === trim( $xff ) ) {
+					return $remote;
 				}
-				return $remote;
+				// Proxies append the peer address on the right; anything left of
+				// the entries our own proxies wrote was sent by the client.
+				$hops = function_exists( 'apply_filters' )
+					? (int) apply_filters( 'swps_trusted_proxy_hops', 1 )
+					: 1;
+				return self::xff_client_ip( $xff, $hops, $remote );
 
 			default:
 				return $remote;
 		}
+	}
+
+	/**
+	 * Pick the client IP from an X-Forwarded-For value: the entry written by
+	 * the outermost of $hops trusted proxies, counted from the right.
+	 * Returns $fallback when that entry is not a valid IP.
+	 *
+	 * @param string $xff      Raw X-Forwarded-For header value.
+	 * @param int    $hops     Number of trusted proxies in front of the server (min 1).
+	 * @param string $fallback Address to use when no valid entry is found.
+	 */
+	public static function xff_client_ip( string $xff, int $hops, string $fallback ): string {
+		$parts = array_map( 'trim', explode( ',', $xff ) );
+		$index = max( 0, count( $parts ) - max( 1, $hops ) );
+		$ip    = $parts[ $index ];
+		return false !== filter_var( $ip, FILTER_VALIDATE_IP ) ? $ip : $fallback;
 	}
 
 	/**
