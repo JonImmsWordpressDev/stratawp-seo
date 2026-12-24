@@ -86,7 +86,7 @@ class SWPS_Keyword_Tracker {
 	public function track_keyword( string $keyword, int $post_id = 0 ): bool {
 		global $wpdb;
 
-		$keyword = sanitize_text_field( strtolower( trim( $keyword ) ) );
+		$keyword = self::normalize_keyword( $keyword );
 		if ( empty( $keyword ) ) {
 			return false;
 		}
@@ -127,7 +127,7 @@ class SWPS_Keyword_Tracker {
 		global $wpdb;
 		return (bool) $wpdb->delete(
 			$wpdb->prefix . self::TABLE,
-			array( 'keyword' => sanitize_text_field( strtolower( trim( $keyword ) ) ) ),
+			array( 'keyword' => self::normalize_keyword( $keyword ) ),
 			array( '%s' )
 		);
 	}
@@ -144,7 +144,7 @@ class SWPS_Keyword_Tracker {
 		return (bool) $wpdb->update(
 			$wpdb->prefix . self::TABLE,
 			array( 'post_id' => $post_id ),
-			array( 'keyword' => sanitize_text_field( strtolower( trim( $keyword ) ) ) ),
+			array( 'keyword' => self::normalize_keyword( $keyword ) ),
 			array( '%d' ),
 			array( '%s' )
 		);
@@ -200,7 +200,7 @@ class SWPS_Keyword_Tracker {
 			 FROM {$table}
 			 WHERE keyword = %s AND date >= %s
 			 ORDER BY date ASC",
-				sanitize_text_field( strtolower( trim( $keyword ) ) ),
+				self::normalize_keyword( $keyword ),
 				$since
 			),
 			ARRAY_A
@@ -260,7 +260,7 @@ class SWPS_Keyword_Tracker {
 		$gsc_queries = array();
 
 		foreach ( $gsc_data['queries'] ?? array() as $row ) {
-			$query = strtolower( $row['keys'][0] ?? '' );
+			$query = mb_strtolower( (string) ( $row['keys'][0] ?? '' ), 'UTF-8' );
 			if ( $query ) {
 				$gsc_queries[ $query ] = $row;
 			}
@@ -274,7 +274,8 @@ class SWPS_Keyword_Tracker {
 		$keywords = array_unique( array_column( $tracked, 'keyword' ) );
 
 		foreach ( $keywords as $keyword ) {
-			$gsc_row = $gsc_queries[ $keyword ] ?? null;
+			// Keywords stored before lowercasing was multibyte-aware may keep capitals such as "Ü".
+			$gsc_row = $gsc_queries[ mb_strtolower( (string) $keyword, 'UTF-8' ) ] ?? null;
 
 			$wpdb->replace(
 				$table,
@@ -343,6 +344,16 @@ class SWPS_Keyword_Tracker {
 		}
 
 		return new WP_Error( 'swps_keyword_parse', __( 'Failed to parse keyword suggestions from AI response.', 'stratawp-seo' ) );
+	}
+
+	/**
+	 * Normalise a keyword for storage and lookup: trimmed, lowercased in any script.
+	 *
+	 * @param string $keyword Keyword text.
+	 * @return string
+	 */
+	private static function normalize_keyword( string $keyword ): string {
+		return sanitize_text_field( mb_strtolower( trim( $keyword ), 'UTF-8' ) );
 	}
 
 	/**
