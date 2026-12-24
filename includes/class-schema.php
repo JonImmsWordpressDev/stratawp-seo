@@ -279,6 +279,25 @@ class SWPS_Schema {
 	}
 
 	/**
+	 * Count the words in post content for Article wordCount.
+	 *
+	 * PHP's str_word_count() only counts runs of ASCII letters, so non-Latin
+	 * posts came out as 0 or 1, accented words were split in two and numbers
+	 * were dropped. A word here is a run of letters, digits and combining marks,
+	 * which apostrophes and hyphens may join.
+	 *
+	 * @param string $content Post content (HTML).
+	 * @return int
+	 */
+	public static function word_count( string $content ): int {
+		$text  = html_entity_decode( wp_strip_all_tags( $content ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$count = preg_match_all( '/[\p{L}\p{N}\p{M}]+(?:[\'\x{2019}-][\p{L}\p{N}\p{M}]+)*/u', $text );
+
+		// Invalid UTF-8 makes the pattern fail; fall back to the old count.
+		return false === $count ? str_word_count( $text ) : $count;
+	}
+
+	/**
 	 * Decode HTML entities and strip tags for JSON-LD text fields.
 	 *
 	 * WP display functions (get_the_title, get_the_excerpt, term names)
@@ -520,7 +539,7 @@ class SWPS_Schema {
 			'datePublished'    => get_the_date( 'c', $post ),
 			'dateModified'     => get_the_modified_date( 'c', $post ),
 			'mainEntityOfPage' => array( '@id' => SWPS_Schema_Graph::webpage_id( $permalink ) ),
-			'wordCount'        => str_word_count( wp_strip_all_tags( $post->post_content ) ),
+			'wordCount'        => self::word_count( (string) $post->post_content ),
 		);
 
 		// The body of a protected post is hidden from crawlers, so the
@@ -528,6 +547,12 @@ class SWPS_Schema {
 		// text nobody can see.
 		if ( SWPS_Hooks::is_protected( $post ) ) {
 			unset( $node['description'], $node['wordCount'] );
+		}
+
+		// Where core counts characters, not words (Chinese, Japanese), a word
+		// count means nothing, so leave it out.
+		if ( function_exists( 'wp_get_word_count_type' ) && 'words' !== wp_get_word_count_type() ) {
+			unset( $node['wordCount'] );
 		}
 
 		// Publisher — schema.org (and Google's Article documentation) accept
