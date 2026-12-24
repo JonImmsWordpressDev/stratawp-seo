@@ -196,7 +196,7 @@ class SWPS_OpenGraph_Module extends SWPS_Audit_Module {
 			return wp_trim_words( $post->post_excerpt, 30, '...' );
 		}
 
-		return wp_trim_words( wp_strip_all_tags( $post->post_content ), 30, '...' );
+		return wp_trim_words( SWPS_Hooks::content_as_text( $post->post_content ), 30, '...' );
 	}
 
 	/**

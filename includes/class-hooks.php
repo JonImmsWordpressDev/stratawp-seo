@@ -313,6 +313,19 @@ class SWPS_Hooks {
 	}
 
 	/**
+	 * A post body as plain text for a description fallback.
+	 *
+	 * Removes blocks and shortcodes the way core's wp_trim_excerpt() does
+	 * before stripping tags, so [caption], [gallery] or form shortcodes never
+	 * show up as raw text in a meta, og: or schema description (#289).
+	 *
+	 * @param string $content Post content.
+	 */
+	public static function content_as_text( string $content ): string {
+		return wp_strip_all_tags( strip_shortcodes( excerpt_remove_blocks( $content ) ) );
+	}
+
+	/**
 	 * A post's primary category: the one set in Yoast or Rank Math, as long as
 	 * the post is still in it, otherwise its first category.
 	 *

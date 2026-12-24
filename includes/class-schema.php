@@ -527,7 +527,7 @@ class SWPS_Schema {
 		$excerpt      = get_the_excerpt( $post );
 
 		if ( empty( $excerpt ) ) {
-			$excerpt = wp_trim_words( wp_strip_all_tags( $post->post_content ), 25, '...' );
+			$excerpt = wp_trim_words( SWPS_Hooks::content_as_text( $post->post_content ), 25, '...' );
 		}
 
 		$node = array(
