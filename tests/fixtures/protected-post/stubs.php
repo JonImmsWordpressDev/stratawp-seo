@@ -25,6 +25,8 @@ if ( ! class_exists( 'WP_Post' ) ) {
 	}
 }
 
+require_once __DIR__ . '/../content-text/stubs.php';
+
 function get_post( $id ) {
 	return $GLOBALS['swps_protected']['posts'][ $id ] ?? null;
 }

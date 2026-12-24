@@ -10,6 +10,8 @@
  * @package StrataWP_SEO
  */
 
+require_once __DIR__ . '/../content-text/stubs.php';
+
 function is_singular( $post_types = '' ) {
 	return true;
 }
