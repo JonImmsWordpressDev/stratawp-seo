@@ -272,6 +272,8 @@ class SWPS_Refresh_Queue_Admin {
 				return __( 'Search demand fell', 'stratawp-seo' );
 			case 'ctr_drop':
 				return __( 'CTR fell', 'stratawp-seo' );
+			case 'dropped_out':
+				return __( 'No impressions in the last 28 days', 'stratawp-seo' );
 			default:
 				return __( 'Cause unclear', 'stratawp-seo' );
 		}

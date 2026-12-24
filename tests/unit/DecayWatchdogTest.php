@@ -264,4 +264,52 @@ class DecayWatchdogTest extends TestCase {
 		$this->assertEqualsWithDelta( 0.01, SWPS_Decay_Watchdog::threshold_from_input( 0.0 ), 1e-9 );
 		$this->assertEqualsWithDelta( 1.0, SWPS_Decay_Watchdog::threshold_from_input( 3.5 ), 1e-9 );
 	}
+
+	// -------------------------------------------------------------------------
+	// dropped_out_urls() — pages with a prior row and no recent row
+	// -------------------------------------------------------------------------
+
+	/**
+	 * A page with prior traffic and no recent row is listed; one in both windows is not.
+	 */
+	public function test_dropped_out_lists_prior_only_pages(): void {
+		$recent = array(
+			'https://example.com/b/' => array( 'clicks' => 500, 'impressions' => 5000, 'ctr' => 0.1, 'position' => 3.0 ),
+		);
+		$prior  = array(
+			'https://example.com/a/' => array( 'clicks' => 400, 'impressions' => 4000, 'ctr' => 0.1, 'position' => 2.0 ),
+			'https://example.com/b/' => array( 'clicks' => 500, 'impressions' => 5000, 'ctr' => 0.1, 'position' => 3.0 ),
+		);
+		$this->assertSame( array( 'https://example.com/a/' ), SWPS_Decay_Watchdog::dropped_out_urls( $recent, $prior, 1000 ) );
+	}
+
+	/**
+	 * A full recent window says nothing about missing pages, so none are listed.
+	 */
+	public function test_dropped_out_empty_when_recent_window_is_full(): void {
+		$recent = array(
+			'https://example.com/b/' => array( 'clicks' => 500, 'impressions' => 5000, 'ctr' => 0.1, 'position' => 3.0 ),
+			'https://example.com/c/' => array( 'clicks' => 50, 'impressions' => 900, 'ctr' => 0.05, 'position' => 8.0 ),
+		);
+		$prior  = array(
+			'https://example.com/a/' => array( 'clicks' => 400, 'impressions' => 4000, 'ctr' => 0.1, 'position' => 2.0 ),
+		);
+		$this->assertSame( array(), SWPS_Decay_Watchdog::dropped_out_urls( $recent, $prior, 2 ) );
+		$this->assertSame( array( 'https://example.com/a/' ), SWPS_Decay_Watchdog::dropped_out_urls( $recent, $prior, 3 ) );
+	}
+
+	/**
+	 * A dropped-out page with enough prior traffic is assessed as a full decline.
+	 */
+	public function test_dropped_out_page_assesses_as_decayed(): void {
+		$none   = array( 'clicks' => 0, 'impressions' => 0, 'ctr' => 0.0, 'position' => 0.0 );
+		$prior  = array( 'clicks' => 400, 'impressions' => 4000, 'ctr' => 0.1, 'position' => 2.0 );
+		$result = SWPS_Decay_Watchdog::assess( $none, $prior );
+		$this->assertTrue( $result['decayed'] );
+		$this->assertEqualsWithDelta( 1.0, $result['click_change'], 1e-9 );
+
+		// Below the sample floor it is still left alone.
+		$small = array( 'clicks' => 5, 'impressions' => 50, 'ctr' => 0.1, 'position' => 9.0 );
+		$this->assertFalse( SWPS_Decay_Watchdog::assess( $none, $small )['decayed'] );
+	}
 }
