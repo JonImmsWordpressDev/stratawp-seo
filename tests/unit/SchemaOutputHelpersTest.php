@@ -65,6 +65,31 @@ class SchemaOutputHelpersTest extends TestCase {
 		$this->assertCount( 1, $out['mainEntity'] );
 	}
 
+	public function test_faq_keeps_visible_non_latin_questions(): void {
+		$schema = $this->faq( array( 'Что такое кеширование?', 'Τι είναι η προσωρινή αποθήκευση;' ) );
+		$page   = '<h2>Что такое кеширование?</h2><p>Ответ.</p><h2>Τι είναι η προσωρινή αποθήκευση;</h2><p>Απάντηση.</p>';
+
+		$out = SWPS_Schema_Graph::filter_faq_to_visible( $schema, $page );
+
+		$this->assertCount( 2, $out['mainEntity'] );
+	}
+
+	public function test_faq_match_ignores_case_in_non_latin_text(): void {
+		$schema = $this->faq( array( 'ЧТО ТАКОЕ КЕШИРОВАНИЕ?' ) );
+		$page   = '<h2>Что такое кеширование</h2>';
+
+		$out = SWPS_Schema_Graph::filter_faq_to_visible( $schema, $page );
+
+		$this->assertCount( 1, $out['mainEntity'] );
+	}
+
+	public function test_faq_drops_non_latin_question_whose_latin_words_alone_match(): void {
+		$schema = $this->faq( array( 'Что такое SEO для WordPress?' ) );
+		$page   = '<h2>Как настроить SEO в WordPress</h2><p>Пошагово.</p>';
+
+		$this->assertSame( array(), SWPS_Schema_Graph::filter_faq_to_visible( $schema, $page ) );
+	}
+
 	public function test_non_faq_schema_is_unchanged(): void {
 		$schema = array( '@type' => 'Recipe', 'name' => 'Not on the page' );
 
