@@ -40,6 +40,12 @@ class RedirectRegexMatchTest extends TestCase {
 			'encoded pattern still matches'      => array( '^/my%20page/(.*)$', '/page/$1', '/my%20page/one', '/page/one' ),
 			'capture keeps old form'             => array( '^/blog/(.*)$', '/news/$1', '/blog/hello/', '/news/hello' ),
 			'no match'                           => array( '^/shop/(.*)$', '/store/$1', '/blog/hello/', null ),
+			'unmatched optional group'           => array( '^/old/(\\d+)(/page/\\d+)?$', '/new/$1$2', '/old/5', '/new/5' ),
+			'matched optional group'             => array( '^/old/(\\d+)(/page/\\d+)?$', '/new/$1$2', '/old/5/page/2', '/new/5/page/2' ),
+			'unmatched alternation group'        => array( '^/(?:a/(\\w+)|b/(\\w+))$', '/x/$1$2', '/a/one', '/x/one' ),
+			'captured text holding $1'           => array( '^/q/([^/]+)/([^/]+)$', '/r/$2/$1', '/q/first/x$1y', '/r/x$1y/first' ),
+			'$10 with fewer groups'              => array( '^/n/(\\w+)$', '/m/$10', '/n/a', '/m/a0' ),
+			'reference to missing group kept'    => array( '^/n/(\\w+)$', '/m/$1/$3', '/n/a', '/m/a/$3' ),
 		);
 	}
 
