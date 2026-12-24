@@ -417,7 +417,7 @@ class SWPS_AI_Bots {
 		foreach ( $candidates as $candidate ) {
 			$candidate = $this->collapse_whitespace( wp_strip_all_tags( $candidate ) );
 			if ( '' !== $candidate ) {
-				return $this->trim_to_length( $candidate, 200 );
+				return self::trim_to_length( $candidate, 200 );
 			}
 		}
 
@@ -429,18 +429,26 @@ class SWPS_AI_Bots {
 		return trim( $s );
 	}
 
-	private function trim_to_length( string $s, int $max ): string {
+	/**
+	 * Shorten a summary to at most $max characters, back to the last sentence
+	 * or word break. Offsets are counted in characters, not bytes, so accented
+	 * and non-Latin text is cut at the right place (#290).
+	 *
+	 * @param string $s   Summary text.
+	 * @param int    $max Maximum length in characters.
+	 */
+	public static function trim_to_length( string $s, int $max ): string {
 		if ( mb_strlen( $s ) <= $max ) {
 			return $s;
 		}
 		$cut = mb_substr( $s, 0, $max );
 		// Trim back to the last sentence/word boundary.
-		$last_period = strrpos( $cut, '. ' );
-		if ( $last_period !== false && $last_period > $max * 0.6 ) {
+		$last_period = mb_strrpos( $cut, '. ' );
+		if ( false !== $last_period && $last_period > $max * 0.6 ) {
 			return rtrim( mb_substr( $cut, 0, $last_period + 1 ) );
 		}
-		$last_space = strrpos( $cut, ' ' );
-		if ( $last_space !== false ) {
+		$last_space = mb_strrpos( $cut, ' ' );
+		if ( false !== $last_space ) {
 			$cut = mb_substr( $cut, 0, $last_space );
 		}
 		return rtrim( $cut, ' ,;:' ) . '…';
