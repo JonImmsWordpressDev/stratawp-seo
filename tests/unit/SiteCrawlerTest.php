@@ -64,6 +64,29 @@ class SiteCrawlerTest extends TestCase {
 		$this->assertSame( '', $result );
 	}
 
+	public function test_normalize_gives_one_key_for_any_path_encoding(): void {
+		$expected = '//example.com/caf%c3%a9';
+		foreach ( array( 'https://example.com/caf%C3%A9/', 'https://example.com/café/', 'https://example.com/caf%c3%a9/' ) as $url ) {
+			$this->assertSame( $expected, SWPS_Site_Crawler::normalize_url( $url, 'example.com' ), $url );
+		}
+	}
+
+	public function test_normalize_encodes_non_latin_paths_and_keeps_query(): void {
+		$this->assertSame(
+			'//example.com/%e6%9d%b1%e4%ba%ac?a=1',
+			SWPS_Site_Crawler::normalize_url( 'https://example.com/東京/?a=1', 'example.com' )
+		);
+	}
+
+	public function test_normalize_keeps_different_paths_and_escaped_slashes_apart(): void {
+		$this->assertNotSame(
+			SWPS_Site_Crawler::normalize_url( 'https://example.com/caf%C3%A9', 'example.com' ),
+			SWPS_Site_Crawler::normalize_url( 'https://example.com/cafe', 'example.com' )
+		);
+		$this->assertSame( '//example.com/a%2fb', SWPS_Site_Crawler::normalize_url( 'https://example.com/a%2Fb', 'example.com' ) );
+		$this->assertNotSame( '//example.com/a/b', SWPS_Site_Crawler::normalize_url( 'https://example.com/a%2Fb', 'example.com' ) );
+	}
+
 	public function test_normalize_handles_no_path(): void {
 		$result = SWPS_Site_Crawler::normalize_url( 'https://example.com', 'example.com' );
 		$this->assertSame( '//example.com/', $result );
