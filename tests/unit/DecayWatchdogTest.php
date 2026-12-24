@@ -224,4 +224,44 @@ class DecayWatchdogTest extends TestCase {
 		$flags     = SWPS_Decay_Watchdog::staleness_flags( $published, $modified, $html );
 		$this->assertSame( array(), $flags );
 	}
+	// -------------------------------------------------------------------------
+	// threshold_from_input() - percent input, idempotent on its own output
+	// -------------------------------------------------------------------------
+
+	/**
+	 * A posted percentage becomes a fraction.
+	 */
+	public function test_threshold_percent_string_becomes_fraction(): void {
+		$this->assertEqualsWithDelta( 0.2, SWPS_Decay_Watchdog::threshold_from_input( '20' ), 1e-9 );
+		$this->assertEqualsWithDelta( 0.35, SWPS_Decay_Watchdog::threshold_from_input( 35 ), 1e-9 );
+	}
+
+	/**
+	 * Sanitizing the sanitized value again changes nothing.
+	 */
+	public function test_threshold_sanitize_twice_keeps_value(): void {
+		// update_option() on a missing option sanitizes, then add_option() sanitizes again.
+		$once  = SWPS_Decay_Watchdog::threshold_from_input( '20' );
+		$twice = SWPS_Decay_Watchdog::threshold_from_input( $once );
+		$this->assertEqualsWithDelta( 0.2, $twice, 1e-9 );
+		$this->assertEqualsWithDelta( 1.0, SWPS_Decay_Watchdog::threshold_from_input( SWPS_Decay_Watchdog::threshold_from_input( '100' ) ), 1e-9 );
+		$this->assertEqualsWithDelta( 0.01, SWPS_Decay_Watchdog::threshold_from_input( SWPS_Decay_Watchdog::threshold_from_input( '1' ) ), 1e-9 );
+	}
+
+	/**
+	 * A float is taken as an already converted fraction.
+	 */
+	public function test_threshold_fraction_float_is_kept(): void {
+		$this->assertEqualsWithDelta( 0.2, SWPS_Decay_Watchdog::threshold_from_input( 0.2 ), 1e-9 );
+	}
+
+	/**
+	 * Out-of-range input is clamped to [0.01, 1.0].
+	 */
+	public function test_threshold_is_clamped(): void {
+		$this->assertEqualsWithDelta( 0.01, SWPS_Decay_Watchdog::threshold_from_input( '0' ), 1e-9 );
+		$this->assertEqualsWithDelta( 1.0, SWPS_Decay_Watchdog::threshold_from_input( '250' ), 1e-9 );
+		$this->assertEqualsWithDelta( 0.01, SWPS_Decay_Watchdog::threshold_from_input( 0.0 ), 1e-9 );
+		$this->assertEqualsWithDelta( 1.0, SWPS_Decay_Watchdog::threshold_from_input( 3.5 ), 1e-9 );
+	}
 }
