@@ -22,15 +22,16 @@ class SWPS_Taxonomy_Meta {
 		'_swps_focus_keyword',
 	);
 
+	/**
+	 * Hook the term edit fields, admin assets and archive meta output.
+	 */
 	public function __construct() {
-		// Register fields on all public taxonomy edit screens.
-		$taxonomies = get_taxonomies( array( 'public' => true ) );
-		foreach ( $taxonomies as $taxonomy ) {
-			if ( 'post_format' === $taxonomy ) {
-				continue;
-			}
-			add_action( "{$taxonomy}_edit_form_fields", array( $this, 'render_fields' ), 10, 2 );
-			add_action( "edited_{$taxonomy}", array( $this, 'save_fields' ), 10, 2 );
+		// This runs on plugins_loaded, before themes and plugins register their
+		// taxonomies on init, so the per-taxonomy hooks wait for a late init.
+		if ( did_action( 'init' ) ) {
+			$this->register_term_hooks();
+		} else {
+			add_action( 'init', array( $this, 'register_term_hooks' ), 99 );
 		}
 
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
@@ -39,6 +40,20 @@ class SWPS_Taxonomy_Meta {
 		if ( ! is_admin() && ! defined( 'WPSEO_VERSION' ) && ! defined( 'RANK_MATH_VERSION' ) && ! defined( 'AIOSEO_VERSION' ) ) {
 			add_action( 'wp_head', array( $this, 'output_archive_meta' ), 3 );
 			add_filter( 'wp_robots', array( $this, 'filter_robots' ) );
+		}
+	}
+
+	/**
+	 * Add the SEO fields to every public taxonomy's term edit screen and save.
+	 */
+	public function register_term_hooks(): void {
+		$taxonomies = get_taxonomies( array( 'public' => true ) );
+		foreach ( $taxonomies as $taxonomy ) {
+			if ( 'post_format' === $taxonomy ) {
+				continue;
+			}
+			add_action( "{$taxonomy}_edit_form_fields", array( $this, 'render_fields' ), 10, 2 );
+			add_action( "edited_{$taxonomy}", array( $this, 'save_fields' ), 10, 2 );
 		}
 	}
 
