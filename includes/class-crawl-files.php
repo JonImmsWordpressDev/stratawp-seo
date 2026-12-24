@@ -122,7 +122,8 @@ class SWPS_Crawl_Files {
 	}
 
 	/**
-	 * Strip control chars except tab/newline/CR. Capped at 64KB to keep rows sane.
+	 * Strip control chars except tab/newline/CR. Capped at 64KB to keep rows sane,
+	 * cut on a character boundary so the stored value stays valid UTF-8.
 	 */
 	public function sanitize_textfile( $value ): string {
 		if ( ! is_string( $value ) ) {
@@ -133,7 +134,7 @@ class SWPS_Crawl_Files {
 		// Normalize line endings.
 		$value = str_replace( array( "\r\n", "\r" ), "\n", $value );
 		if ( strlen( $value ) > 65536 ) {
-			$value = substr( $value, 0, 65536 );
+			$value = mb_strcut( $value, 0, 65536, 'UTF-8' );
 		}
 		return $value;
 	}
