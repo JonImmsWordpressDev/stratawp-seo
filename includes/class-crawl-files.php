@@ -129,7 +129,7 @@ class SWPS_Crawl_Files {
 			return '';
 		}
 		$value = wp_check_invalid_utf8( $value );
-		$value = preg_replace( "/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u", '', $value ) ?? '';
+		$value = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $value ) ?? '';
 		// Normalize line endings.
 		$value = str_replace( array( "\r\n", "\r" ), "\n", $value );
 		if ( strlen( $value ) > 65536 ) {

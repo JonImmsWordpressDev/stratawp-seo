@@ -45,6 +45,12 @@ class CrawlFilesSanitizeTextfileTest extends TestCase {
 		$this->assertSame( 65536, strlen( $out ) );
 	}
 
+	public function test_control_characters_are_stripped_and_line_endings_normalized(): void {
+		$in = "User-agent: *\x00\x01\r\nDisallow: /a\x7F\rAllow: /b\t# x\n";
+
+		$this->assertSame( "User-agent: *\nDisallow: /a\nAllow: /b\t# x\n", $this->sanitizer()->sanitize_textfile( $in ) );
+	}
+
 	public function test_text_under_the_cap_is_unchanged(): void {
 		$in = "User-agent: *\nDisallow: /wp-admin/\n# Café\n";
 
