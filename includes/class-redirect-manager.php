@@ -263,13 +263,12 @@ class SWPS_Redirect_Manager {
 	public static function match_regex_redirect( string $source, string $target, array $paths ): ?string {
 		$pattern = '#' . str_replace( '#', '\#', $source ) . '#';
 		foreach ( $paths as $path ) {
-			if ( preg_match( $pattern, $path, $matches ) ) {
+			// PREG_UNMATCHED_AS_NULL keeps trailing groups that did not
+			// match, which preg_match() otherwise drops, leaving their
+			// $N in the target.
+			if ( preg_match( $pattern, $path, $matches, PREG_UNMATCHED_AS_NULL ) ) {
 				$site_relative = 1 === preg_match( '#^(/|\$\d)#', $target );
-				// Replace capture groups, highest index first so $1 does
-				// not corrupt $10, $11, etc.
-				for ( $i = count( $matches ) - 1; $i >= 1; $i-- ) {
-					$target = str_replace( '$' . $i, $matches[ $i ], $target );
-				}
+				$target        = self::replace_captures( $target, $matches );
 				// A site path must not become //host or /\host, which
 				// browsers follow to another domain (open redirect).
 				if ( $site_relative ) {
@@ -280,6 +279,34 @@ class SWPS_Redirect_Manager {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Replace $1, $2 ... in a regex redirect target, in one pass so captured
+	 * text holding "$1" is never substituted again. "$12" uses group 12 when
+	 * it exists, otherwise group 1 followed by "2". A group that did not take
+	 * part in the match becomes an empty string. $0 and references to groups
+	 * the pattern does not have are left as they are.
+	 *
+	 * @param string         $target  Target URL with references.
+	 * @param array<?string> $matches preg_match() result, with PREG_UNMATCHED_AS_NULL.
+	 * @return string
+	 */
+	private static function replace_captures( string $target, array $matches ): string {
+		return (string) preg_replace_callback(
+			'/\$([1-9]\d*)/',
+			static function ( array $ref ) use ( $matches ): string {
+				$digits = $ref[1];
+				for ( $len = strlen( $digits ); $len >= 1; $len-- ) {
+					$group = (int) substr( $digits, 0, $len );
+					if ( array_key_exists( $group, $matches ) ) {
+						return (string) $matches[ $group ] . substr( $digits, $len );
+					}
+				}
+				return $ref[0];
+			},
+			$target
+		);
 	}
 
 	/**
