@@ -184,7 +184,9 @@ class SWPS_Sitemap_Manager {
 
 	/**
 	 * Whether a canonical override points at the URL itself. Ignores scheme,
-	 * host case, a trailing slash and any fragment; the path and query must match.
+	 * host case, a trailing slash, any fragment and how the path and query are
+	 * percent-encoded (`%C3%A9`, `%c3%a9` and `é` match); otherwise the path and
+	 * query must match.
 	 *
 	 * @param string $a First URL.
 	 * @param string $b Second URL.
@@ -205,8 +207,8 @@ class SWPS_Sitemap_Manager {
 		}
 		$host  = strtolower( (string) ( $parts['host'] ?? '' ) );
 		$port  = isset( $parts['port'] ) ? ':' . $parts['port'] : '';
-		$path  = rtrim( (string) ( $parts['path'] ?? '' ), '/' );
-		$query = isset( $parts['query'] ) ? '?' . $parts['query'] : '';
+		$path  = rtrim( rawurldecode( (string) ( $parts['path'] ?? '' ) ), '/' );
+		$query = isset( $parts['query'] ) ? '?' . rawurldecode( $parts['query'] ) : '';
 		return $host . $port . $path . $query;
 	}
 

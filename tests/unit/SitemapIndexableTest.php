@@ -202,6 +202,21 @@ class SitemapIndexableTest extends TestCase {
 		$this->assertFalse( SWPS_Sitemap_Manager::is_same_url( 'https://other.com/a/', 'https://example.com/a/' ) );
 	}
 
+	/**
+	 * A self-canonical copied from the address bar (uppercase escapes) or typed
+	 * as readable UTF-8 must match the lowercase-encoded permalink.
+	 */
+	public function test_is_same_url_ignores_percent_encoding_of_the_path(): void {
+		$permalink = 'https://example.com/caf%c3%a9/';
+		$this->assertTrue( SWPS_Sitemap_Manager::is_same_url( 'https://example.com/caf%C3%A9/', $permalink ) );
+		$this->assertTrue( SWPS_Sitemap_Manager::is_same_url( 'https://example.com/café/', $permalink ) );
+		$this->assertTrue( SWPS_Sitemap_Manager::is_same_url( 'https://example.com/caf%c3%a9', $permalink ) );
+		$this->assertTrue( SWPS_Sitemap_Manager::is_same_url( 'https://example.com/%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82/', 'https://example.com/привет/' ) );
+		$this->assertTrue( SWPS_Sitemap_Manager::is_same_url( 'https://example.com/a/?s=caf%C3%A9', 'https://example.com/a/?s=café' ) );
+		$this->assertFalse( SWPS_Sitemap_Manager::is_same_url( 'https://example.com/cafe/', $permalink ) );
+		$this->assertFalse( SWPS_Sitemap_Manager::is_same_url( 'https://example.com/caf%c3%a8/', $permalink ) );
+	}
+
 	public function test_indexable_term_is_indexable(): void {
 		$this->assertTrue( SWPS_Sitemap_Manager::is_term_indexable( 1, 'category' ) );
 	}
