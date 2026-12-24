@@ -260,9 +260,9 @@ class SWPS_Topic_Scout {
 			return null;
 		}
 
-		// Truncate over-length titles.
-		if ( strlen( $title ) > 120 ) {
-			$title = substr( $title, 0, 120 );
+		// Truncate over-length titles by character, so a multibyte character is never split.
+		if ( mb_strlen( $title, 'UTF-8' ) > 120 ) {
+			$title = mb_substr( $title, 0, 120, 'UTF-8' );
 		}
 
 		$template = trim( (string) ( $row['template'] ?? 'auto' ) );

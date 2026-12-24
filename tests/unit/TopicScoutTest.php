@@ -206,6 +206,28 @@ class TopicScoutTest extends TestCase {
 		$this->assertSame( 120, strlen( $result['title'] ) );
 	}
 
+	public function test_normalize_proposal_multibyte_title_truncated_by_character(): void {
+		$row    = array(
+			'title'     => 'SEO ' . str_repeat( 'ブログ記事', 30 ),
+			'rationale' => 'Some rationale.',
+		);
+		$result = SWPS_Topic_Scout::normalize_proposal( $row, array( 'auto' ) );
+		$this->assertNotNull( $result );
+		$this->assertSame( 120, mb_strlen( $result['title'], 'UTF-8' ) );
+		$this->assertTrue( mb_check_encoding( $result['title'], 'UTF-8' ) );
+	}
+
+	public function test_normalize_proposal_short_multibyte_title_kept_whole(): void {
+		$title  = 'SEO ' . str_repeat( 'ブログ記事', 9 );
+		$row    = array(
+			'title'     => $title,
+			'rationale' => 'Some rationale.',
+		);
+		$result = SWPS_Topic_Scout::normalize_proposal( $row, array( 'auto' ) );
+		$this->assertNotNull( $result );
+		$this->assertSame( $title, $result['title'] );
+	}
+
 	// -------------------------------------------------------------------------
 	// normalize_proposal — unknown template falls back to 'auto'
 	// -------------------------------------------------------------------------
