@@ -123,7 +123,8 @@ class SWPS_Crawler_Enforcement {
 		if ( ! isset( SWPS_AI_Bots::KNOWN_BOTS[ $bot_key ] ) ) {
 			return false; // Search bots are never in the robots.txt allowlist.
 		}
-		$allowed = array_keys( array_filter( (array) $stored ) );
+		// Stored as a flat list of allowed bot keys (see the multi_checkbox sanitizer).
+		$allowed = array_values( array_filter( (array) $stored, 'is_string' ) );
 		return ! in_array( $bot_key, $allowed, true );
 	}
 }
