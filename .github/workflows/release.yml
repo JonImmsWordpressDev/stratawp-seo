@@ -1,79 +1,139 @@
 name: Build & release plugin zip
 
-# Builds a production-ready WordPress plugin zip and publishes it as a GitHub
-# Release whenever the version in stratawp-seo.php changes.
+# Publishes the plugin as a GitHub release: once a night when plugin code has
+# merged since the last release, and straight away when a pull request sets a
+# newer version by hand. Sites that installed the release zip then see "Update
+# available" on their Plugins screen (includes/class-github-updater.php).
+#
+# The version and changelog are stamped onto a commit that only the release tag
+# points at. main is protected and is not written to, so the version there is
+# the last one set by hand. Entries come from the "## Changelog" section of each
+# merged pull request (bin/nightly-release.php).
+#
+# Run it by hand on main to release now. On any other branch it builds the same
+# zips and keeps them as an artifact, without publishing.
 #
 # The README links to:
 #   releases/latest/download/stratawp-seo.zip
 # which always resolves to the asset attached to the most recent release.
 
 on:
+  schedule:
+    # 3:17 am in Omaha (4:17 in summer).
+    - cron: '17 9 * * *'
   push:
     branches:
       - main
     paths:
       - 'stratawp-seo.php'
-      - 'includes/**'
-      - 'admin/**'
-      - 'templates/**'
-      - 'css/**'
-      - 'src/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'readme.txt'
-      - 'uninstall.php'
-      - '.github/workflows/release.yml'
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PUBLISH: ${{ github.ref == 'refs/heads/main' }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Read plugin version from stratawp-seo.php
-        id: ver
+      - name: Decide whether there is something to release
+        id: plan
         run: |
-          VERSION=$(grep -E "^[[:space:]]*\*[[:space:]]*Version:" stratawp-seo.php | head -1 | awk -F': ' '{print $2}' | tr -d ' \r')
-          if [ -z "$VERSION" ]; then
+          TAG=$(gh release view --json tagName --jq .tagName)
+          # A nightly tag is one commit off main, so compare with where it left.
+          BASE=$(git merge-base "$TAG" HEAD)
+          HEADER=$(sed -nE 's/^[[:space:]]*\*[[:space:]]*Version:[[:space:]]*([^[:space:]]+).*/\1/p' stratawp-seo.php | head -1)
+          NEWEST=$(printf '%s\n' "${TAG#v}" "$HEADER" | sort -V | tail -1)
+          # What a site runs. Tests, tooling and docs don't make a release.
+          CHANGED=$(git diff --name-only "$BASE" HEAD -- stratawp-seo.php uninstall.php includes admin templates css)
+
+          GO=false
+          if [ -z "$HEADER" ]; then
             echo "::error::Could not read Version: header from stratawp-seo.php"
             exit 1
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Plugin version: $VERSION"
-
-      - name: Check if release already exists for this version
-        id: exists
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view "v${{ steps.ver.outputs.version }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "Release v${{ steps.ver.outputs.version }} already exists — skipping."
+          elif [ "$HEADER" != "${TAG#v}" ] && [ "$NEWEST" = "$HEADER" ]; then
+            echo "main sets version $HEADER, newer than $TAG."
+            GO=true
+          elif [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "No newer version set by hand. The nightly run picks this up."
+          elif [ -z "$CHANGED" ]; then
+            echo "No plugin code has changed since $TAG."
           else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Changed since $TAG:"
+            echo "$CHANGED"
+            GO=true
           fi
+          {
+            echo "go=$GO"
+            echo "tag=$TAG"
+            echo "base=$BASE"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Wait for this commit's checks to pass
+        if: steps.plan.outputs.go == 'true' && env.PUBLISH == 'true'
+        run: |
+          for _ in $(seq 60); do
+            RUN=$(gh run list --workflow quality.yml --branch main --event push --commit "$GITHUB_SHA" \
+              --limit 1 --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
+            case "$RUN" in
+              'completed success') echo "Code quality passed on $GITHUB_SHA."; exit 0 ;;
+              completed*) echo "::error::Code quality on $GITHUB_SHA: ${RUN#completed }. Not releasing."; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::Code quality did not finish on $GITHUB_SHA. Not releasing."
+          exit 1
 
       - name: Set up Node
-        if: steps.exists.outputs.exists == 'false'
+        if: steps.plan.outputs.go == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
 
       - name: Build the editor sidebar and confirm it matches what is committed
-        if: steps.exists.outputs.exists == 'false'
+        if: steps.plan.outputs.go == 'true'
         run: |
           npm ci
           npm run build
           git diff --exit-code -- admin/editor
 
+      - name: Stamp the version and changelog
+        id: stamp
+        if: steps.plan.outputs.go == 'true'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          BASE: ${{ steps.plan.outputs.base }}
+        run: |
+          git show "$TAG:readme.txt" > "$RUNNER_TEMP/released-readme.txt"
+          # The pull request behind each commit on main since the last release.
+          for SHA in $(git rev-list --first-parent "$BASE..HEAD"); do
+            gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" \
+              --jq '.[] | select(.merged_at != null and .base.ref == "main") | {number, title, body: (.body // "")}'
+          done | jq -s 'reduce .[] as $p ([]; if any(.[]; .number == $p.number) then . else . + [$p] end)' \
+            > "$RUNNER_TEMP/pulls.json"
+
+          VERSION=$(php bin/nightly-release.php "${TAG#v}" "$RUNNER_TEMP/released-readme.txt" "$RUNNER_TEMP/pulls.json" "$RUNNER_TEMP/notes.md")
+          php -l stratawp-seo.php
+          printf '\n**Full changelog**: https://github.com/%s/compare/%s...v%s\n' "$GITHUB_REPOSITORY" "$TAG" "$VERSION" >> "$RUNNER_TEMP/notes.md"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          { echo "## v$VERSION"; cat "$RUNNER_TEMP/notes.md"; } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Build release zips
-        if: steps.exists.outputs.exists == 'false'
+        if: steps.plan.outputs.go == 'true'
         run: |
           # Two zips from one tree — see bin/build-zip.sh.
           #   stratawp-seo.zip        GitHub release, carries the provenance
@@ -85,14 +145,30 @@ jobs:
           ./bin/build-zip.sh --target wporg
           ls -lh build/*.zip
 
-      - name: Publish GitHub Release
-        if: steps.exists.outputs.exists == 'false'
-        uses: softprops/action-gh-release@v2
+      - name: Keep the zips of a trial run
+        if: steps.plan.outputs.go == 'true' && env.PUBLISH != 'true'
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: v${{ steps.ver.outputs.version }}
-          name: v${{ steps.ver.outputs.version }}
-          files: |
-            build/stratawp-seo.zip
-            build/stratawp-seo-wporg.zip
-          generate_release_notes: true
-          make_latest: true
+          name: stratawp-seo-${{ steps.stamp.outputs.version }}-trial
+          path: build/*.zip
+          retention-days: 7
+
+      - name: Publish GitHub Release
+        if: steps.plan.outputs.go == 'true' && env.PUBLISH == 'true'
+        env:
+          VERSION: ${{ steps.stamp.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "::error::v$VERSION is already released."
+            exit 1
+          fi
+          git config user.name 'Jon Imms'
+          git config user.email '60996163+JonImmsWordpressDev@users.noreply.github.com'
+          git commit --quiet -m "Release $VERSION" -- stratawp-seo.php readme.txt || echo "main already has $VERSION."
+          git tag --force "v$VERSION"
+          # A tag without a release is left over from a run that failed here.
+          git push --force origin "refs/tags/v$VERSION"
+          # Uploads the zips to a draft first, so a site never sees a release
+          # without its zip.
+          gh release create "v$VERSION" --verify-tag --latest --title "v$VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" build/stratawp-seo.zip build/stratawp-seo-wporg.zip
