@@ -128,6 +128,42 @@ class TopicScoutTest extends TestCase {
 		$this->assertEqualsWithDelta( 800.0, $result[0]['score'], 0.01 );
 	}
 
+	public function test_distinct_non_latin_signals_are_all_kept(): void {
+		$questions = array(
+			array( 'q' => 'как выбрать кофемолку', 'impressions' => 900 ),
+			array( 'q' => 'сколько кофеина в эспрессо', 'impressions' => 700 ),
+		);
+		$striking = array(
+			array( 'query' => 'лучший кофе москва', 'impressions' => 400, 'position' => 12 ),
+		);
+		$orphans = array(
+			array( 'post_title' => 'Ελληνικός καφές' ),
+		);
+		$result = SWPS_Topic_Scout::rank_signals( $questions, $striking, $orphans, 10 );
+		$this->assertCount( 4, $result );
+	}
+
+	public function test_accented_signals_differing_by_letter_are_kept(): void {
+		$questions = array(
+			array( 'q' => 'café crème', 'impressions' => 900 ),
+			array( 'q' => 'caf crme', 'impressions' => 700 ),
+		);
+		$result = SWPS_Topic_Scout::rank_signals( $questions, array(), array() );
+		$this->assertCount( 2, $result );
+	}
+
+	public function test_non_latin_signals_differing_only_in_case_are_deduped(): void {
+		$questions = array(
+			array( 'q' => 'Москва кофе?', 'impressions' => 900 ),
+		);
+		$orphans = array(
+			array( 'post_title' => 'москва кофе' ),
+		);
+		$result = SWPS_Topic_Scout::rank_signals( $questions, array(), $orphans );
+		$this->assertCount( 1, $result );
+		$this->assertEqualsWithDelta( 900.0, $result[0]['score'], 0.01 );
+	}
+
 	// -------------------------------------------------------------------------
 	// build_scout_prompt
 	// -------------------------------------------------------------------------
