@@ -66,6 +66,7 @@ class SWPS_Decay_Watchdog {
 
 		add_action( self::CRON_HOOK, array( $this, 'run_scan' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		add_action( 'admin_init', array( $this, 'maybe_repair_threshold' ) );
 	}
 
 	// --- Pure static helpers (unit-tested, no WP required) ---
@@ -453,8 +454,40 @@ class SWPS_Decay_Watchdog {
 	 * @return float Sanitized value, clamped to [0.01, 1.0].
 	 */
 	public function sanitize_threshold( mixed $val ): float {
-		$f = (float) $val / 100.0; // Input is expected as a percentage (e.g. 20 → 0.20).
+		return self::threshold_from_input( $val );
+	}
+
+	/**
+	 * Turn a threshold input into a fraction in [0.01, 1.0].
+	 *
+	 * The settings form posts a percentage as a string (e.g. "20"). When the
+	 * option does not exist yet, update_option() hands its already-sanitized
+	 * float to add_option(), which sanitizes it again, so a float is taken as
+	 * a fraction that has already been converted. That keeps the sanitizer
+	 * idempotent: threshold_from_input( threshold_from_input( '20' ) ) is 0.2.
+	 *
+	 * @param mixed $val Percentage (string or int) or fraction (float).
+	 * @return float Fraction clamped to [0.01, 1.0].
+	 */
+	public static function threshold_from_input( mixed $val ): float {
+		$f = is_float( $val ) ? $val : (float) $val / 100.0;
 		return max( 0.01, min( 1.0, $f ) );
+	}
+
+	/**
+	 * One-off repair for sites whose first settings save stored 0.01 (1%)
+	 * through the double sanitize fixed above. 1% is what that bug wrote;
+	 * reset it to the default once, then never touch the option again.
+	 */
+	public function maybe_repair_threshold(): void {
+		if ( get_option( 'swps_decay_threshold_repaired' ) ) {
+			return;
+		}
+		$stored = get_option( 'swps_decay_threshold', false );
+		if ( false !== $stored && abs( (float) $stored - 0.01 ) < 1e-9 ) {
+			update_option( 'swps_decay_threshold', self::DEFAULT_THRESHOLD );
+		}
+		update_option( 'swps_decay_threshold_repaired', 1, false );
 	}
 
 	/** Section intro text. */
