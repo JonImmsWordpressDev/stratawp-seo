@@ -430,7 +430,7 @@ class SWPS_Settings {
 				'options'     => array(
 					'none' => __( 'None (use REMOTE_ADDR)', 'stratawp-seo' ),
 					'cf'   => __( 'Cloudflare (CF-Connecting-IP)', 'stratawp-seo' ),
-					'xff'  => __( 'X-Forwarded-For (first IP)', 'stratawp-seo' ),
+					'xff'  => __( 'X-Forwarded-For (last IP, added by your proxy)', 'stratawp-seo' ),
 				),
 				'default'     => 'none',
 				'description' => __( 'Set only when your server sits behind a trusted reverse proxy. Wrong setting allows IP spoofing.', 'stratawp-seo' ),

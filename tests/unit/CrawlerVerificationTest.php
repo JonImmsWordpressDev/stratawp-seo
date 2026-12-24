@@ -186,12 +186,55 @@ class CrawlerVerificationTest extends TestCase {
 		$this->assertSame( '1.2.3.4', SWPS_Crawler_Verification::client_ip( $server, 'cf' ) );
 	}
 
-	public function test_client_ip_xff_mode_returns_first_ip(): void {
+	public function test_client_ip_xff_mode_returns_rightmost_ip(): void {
 		$server = array(
 			'REMOTE_ADDR'          => '1.2.3.4',
 			'HTTP_X_FORWARDED_FOR' => '9.9.9.9, 8.8.8.8',
 		);
-		$this->assertSame( '9.9.9.9', SWPS_Crawler_Verification::client_ip( $server, 'xff' ) );
+		$this->assertSame( '8.8.8.8', SWPS_Crawler_Verification::client_ip( $server, 'xff' ) );
+	}
+
+	public function test_client_ip_xff_mode_ignores_spoofed_leftmost_entry(): void {
+		$ranges = array( 'googlebot' => array( '66.249.64.0/19' ) );
+		$server = array(
+			'REMOTE_ADDR'          => '10.0.0.2',
+			'HTTP_X_FORWARDED_FOR' => '66.249.66.1, 203.0.113.7',
+		);
+		$ip     = SWPS_Crawler_Verification::client_ip( $server, 'xff' );
+		$this->assertSame( '203.0.113.7', $ip );
+		$this->assertSame( 'spoofed', SWPS_Crawler_Verification::classify_hit( 'googlebot', $ip, $ranges ) );
+	}
+
+	public function test_client_ip_xff_mode_single_entry(): void {
+		$server = array(
+			'REMOTE_ADDR'          => '10.0.0.2',
+			'HTTP_X_FORWARDED_FOR' => '2001:db8::1',
+		);
+		$this->assertSame( '2001:db8::1', SWPS_Crawler_Verification::client_ip( $server, 'xff' ) );
+	}
+
+	public function test_client_ip_xff_mode_invalid_entry_falls_back_to_remote_addr(): void {
+		$server = array(
+			'REMOTE_ADDR'          => '10.0.0.2',
+			'HTTP_X_FORWARDED_FOR' => '9.9.9.9, not-an-ip',
+		);
+		$this->assertSame( '10.0.0.2', SWPS_Crawler_Verification::client_ip( $server, 'xff' ) );
+	}
+
+	public function test_client_ip_xff_mode_empty_header_falls_back_to_remote_addr(): void {
+		$server = array(
+			'REMOTE_ADDR'          => '10.0.0.2',
+			'HTTP_X_FORWARDED_FOR' => ' ',
+		);
+		$this->assertSame( '10.0.0.2', SWPS_Crawler_Verification::client_ip( $server, 'xff' ) );
+	}
+
+	public function test_xff_client_ip_counts_trusted_hops_from_the_right(): void {
+		$xff = '6.6.6.6, 203.0.113.7, 10.0.0.5';
+		$this->assertSame( '10.0.0.5', SWPS_Crawler_Verification::xff_client_ip( $xff, 1, '10.0.0.2' ) );
+		$this->assertSame( '203.0.113.7', SWPS_Crawler_Verification::xff_client_ip( $xff, 2, '10.0.0.2' ) );
+		$this->assertSame( '6.6.6.6', SWPS_Crawler_Verification::xff_client_ip( $xff, 5, '10.0.0.2' ) );
+		$this->assertSame( '10.0.0.5', SWPS_Crawler_Verification::xff_client_ip( $xff, 0, '10.0.0.2' ) );
 	}
 
 	public function test_client_ip_xff_mode_falls_back_to_remote_addr_when_header_absent(): void {
