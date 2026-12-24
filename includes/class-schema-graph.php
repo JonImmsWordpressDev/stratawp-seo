@@ -407,16 +407,21 @@ class SWPS_Schema_Graph {
 
 	/**
 	 * Lower-case, tag-free, punctuation-free text with single spaces, for
-	 * loose "does this phrase appear" comparisons.
+	 * loose "does this phrase appear" comparisons. Letters, marks and digits in any
+	 * script are kept.
 	 *
 	 * @param string $text Raw text or HTML.
 	 * @return string
 	 */
 	private static function match_text( string $text ): string {
-		$text = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-		$text = strtolower( $text );
-		$text = (string) preg_replace( '/[^a-z0-9]+/', ' ', $text );
-		return trim( $text );
+		$text   = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$folded = function_exists( 'mb_strtolower' ) ? mb_strtolower( $text, 'UTF-8' ) : strtolower( $text );
+		$words  = preg_replace( '/[^\p{L}\p{M}\p{N}]+/u', ' ', $folded );
+		if ( null === $words ) {
+			// Invalid UTF-8: fall back to the ASCII-only match.
+			$words = (string) preg_replace( '/[^a-z0-9]+/', ' ', strtolower( $text ) );
+		}
+		return trim( $words );
 	}
 
 	/**
