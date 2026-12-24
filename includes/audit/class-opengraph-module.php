@@ -108,8 +108,8 @@ class SWPS_OpenGraph_Module extends SWPS_Audit_Module {
 			return;
 		}
 
-		// Skip if Yoast or RankMath handles OG.
-		if ( defined( 'WPSEO_VERSION' ) || class_exists( 'RankMath' ) ) {
+		// Skip if Yoast, Rank Math or All in One SEO handles OG.
+		if ( defined( 'WPSEO_VERSION' ) || defined( 'RANK_MATH_VERSION' ) || class_exists( 'RankMath' ) || defined( 'AIOSEO_VERSION' ) ) {
 			return;
 		}
 
