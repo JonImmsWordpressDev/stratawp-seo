@@ -166,6 +166,8 @@ class SWPS_Site_Crawler {
 			$path = rtrim( $path, '/' );
 		}
 
+		$path = self::canonical_path_encoding( $path );
+
 		// Sort query args.
 		$query = '';
 		if ( ! empty( $parts['query'] ) ) {
@@ -175,6 +177,30 @@ class SWPS_Site_Crawler {
 		}
 
 		return '//' . $host . $path . $query;
+	}
+
+	/**
+	 * One spelling for a path however its non-ASCII characters are written.
+	 *
+	 * WordPress permalinks use lowercase escapes (`/caf%c3%a9`), links pasted
+	 * into content are often raw UTF-8 (`/café`) and ones copied from an
+	 * address bar uppercase escapes (`/caf%C3%A9`). Raw bytes above 0x7F are
+	 * escaped and every escape's hex is lowercased, so all three give
+	 * `/caf%c3%a9`, which is still a fetchable URL. Escapes are never decoded,
+	 * so `%2F` stays distinct from `/`.
+	 *
+	 * @param string $path URL path.
+	 * @return string The path with one escape form.
+	 */
+	private static function canonical_path_encoding( string $path ): string {
+		$out = preg_replace_callback(
+			'/%[0-9A-Fa-f]{2}|[\x80-\xFF]/',
+			static function ( array $m ): string {
+				return 1 === strlen( $m[0] ) ? sprintf( '%%%02x', ord( $m[0] ) ) : strtolower( $m[0] );
+			},
+			$path
+		);
+		return is_string( $out ) ? $out : $path;
 	}
 
 	/**
