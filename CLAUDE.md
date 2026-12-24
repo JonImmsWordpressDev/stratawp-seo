@@ -15,11 +15,19 @@ owner, with no AI attribution of any kind:
 
 ## Releases
 
-- The version lives in three places and must stay in sync: the
-  `Version:` header and `SWPS_VERSION` define in `stratawp-seo.php`,
-  and `Stable tag:` in `readme.txt` (plus a changelog entry).
-- Merging a version bump to `main` triggers `.github/workflows/release.yml`,
-  which builds the plugin zip and publishes a GitHub release automatically.
+- Don't bump the version. `.github/workflows/release.yml` publishes a release
+  every night when plugin code has merged to `main` and its checks passed. It
+  stamps the version on the release tag, not on `main`, so the version on
+  `main` is older than the latest release. That is expected.
+- Every pull request needs a `## Changelog` section in its description. Its
+  bullets become the release's changelog, so write them for site owners:
+  `* Fixed: ...`, `* Improved: ...` or `* Added: ...`. An `Added:` bullet makes
+  a minor version, anything else a patch. Write `None` when no user would
+  notice.
+- To choose a version (a new major, say), set it in all three places in a pull
+  request: the `Version:` header and `SWPS_VERSION` define in
+  `stratawp-seo.php`, and `Stable tag:` in `readme.txt`. It releases as soon as
+  it merges and the checks pass.
 
 ## Specs
 
