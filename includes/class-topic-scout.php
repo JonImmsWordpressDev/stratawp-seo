@@ -293,9 +293,9 @@ class SWPS_Topic_Scout {
 	 * @return string Normalised string.
 	 */
 	private static function normalize_text( string $text ): string {
-		$text = strtolower( $text );
-		$text = (string) preg_replace( '/[^a-z0-9\s]/', '', $text );
-		$text = (string) preg_replace( '/\s+/', ' ', $text );
+		$text = mb_strtolower( $text, 'UTF-8' );
+		$text = (string) preg_replace( '/[^\p{L}\p{N}\s]/u', '', $text );
+		$text = (string) preg_replace( '/\s+/u', ' ', $text );
 		return trim( $text );
 	}
 }
