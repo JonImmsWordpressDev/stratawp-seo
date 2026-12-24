@@ -37,6 +37,9 @@ class SWPS_Decay_Watchdog {
 	/** Prior window offset from "today − 1": prior starts here many days back (29–56d ago). */
 	private const WINDOW_PRIOR_START = 56;
 
+	/** Search Console rows fetched per window (get_page_metrics() default). */
+	private const ROW_LIMIT = 1000;
+
 	/**
 	 * GSC client.
 	 *
@@ -79,6 +82,7 @@ class SWPS_Decay_Watchdog {
 	 * @param array $opts   {threshold: float (default 0.20), min_impressions: int (default 200)}.
 	 * @return array{decayed: bool, click_change: float, reason: string}
 	 *   reason is '' when not decayed; one of position_drop | demand_drop | ctr_drop | unknown when decayed.
+	 *   run_scan() records dropped_out instead for a page with no recent-window row at all.
 	 */
 	public static function assess( array $recent, array $prior, array $opts = array() ): array {
 		$threshold       = isset( $opts['threshold'] ) ? (float) $opts['threshold'] : self::DEFAULT_THRESHOLD;
@@ -165,6 +169,33 @@ class SWPS_Decay_Watchdog {
 	}
 
 	/**
+	 * URLs with a prior-window row but no recent-window row: pages that had no
+	 * impressions in the recent window, so Search Console returned nothing for them.
+	 *
+	 * Returns none when the recent fetch hit its row limit, because then a missing
+	 * row may only mean the page ranked below the cut-off.
+	 *
+	 * @param array $recent_rows Recent-window page metrics keyed by URL.
+	 * @param array $prior_rows  Prior-window page metrics keyed by URL.
+	 * @param int   $row_limit   Row limit the recent fetch used.
+	 * @return string[] URLs, in prior-window order.
+	 */
+	public static function dropped_out_urls( array $recent_rows, array $prior_rows, int $row_limit ): array {
+		if ( count( $recent_rows ) >= $row_limit ) {
+			return array();
+		}
+
+		$urls = array();
+		foreach ( array_keys( $prior_rows ) as $url ) {
+			if ( ! isset( $recent_rows[ $url ] ) ) {
+				$urls[] = (string) $url;
+			}
+		}
+
+		return $urls;
+	}
+
+	/**
 	 * Return an array of staleness flags for a post.
 	 *
 	 * Recomputes the authority-freshness rule inline (modified <12mo OR
@@ -223,8 +254,8 @@ class SWPS_Decay_Watchdog {
 		$prior_end   = gmdate( 'Y-m-d', $anchor - self::WINDOW_RECENT * DAY_IN_SECONDS );
 		$prior_start = gmdate( 'Y-m-d', $anchor - self::WINDOW_PRIOR_START * DAY_IN_SECONDS + DAY_IN_SECONDS );
 
-		$recent_rows = $this->search_console->get_page_metrics( $recent_start, $recent_end );
-		$prior_rows  = $this->search_console->get_page_metrics( $prior_start, $prior_end );
+		$recent_rows = $this->search_console->get_page_metrics( $recent_start, $recent_end, self::ROW_LIMIT );
+		$prior_rows  = $this->search_console->get_page_metrics( $prior_start, $prior_end, self::ROW_LIMIT );
 
 		if ( empty( $recent_rows ) ) {
 			return;
@@ -243,11 +274,15 @@ class SWPS_Decay_Watchdog {
 		// Collect bulk records for metric history.
 		$bulk = array();
 
+		// Posts with a recent row under any of their URLs.
+		$in_recent = array();
+
 		foreach ( $recent_rows as $url => $data ) {
 			$post_id = url_to_postid( $url );
 			if ( ! $post_id ) {
 				continue;
 			}
+			$in_recent[ $post_id ] = true;
 
 			// Snapshot metrics to history.
 			$bulk[] = array( $post_id, 'gsc_clicks',      $today, (float) $data['clicks'] );
@@ -262,40 +297,29 @@ class SWPS_Decay_Watchdog {
 				continue;
 			}
 
-			$prior  = $prior_index[ $url ];
-			$result = self::assess( $data, $prior, $opts );
-
-			if ( $result['decayed'] ) {
-				// Apply cooldown: skip posts flagged within the last 28 days.
-				$last_flagged = (int) get_post_meta( $post_id, self::META_FLAGGED, true );
-				if ( $last_flagged && ( $now - $last_flagged ) < self::COOLDOWN ) {
-					continue;
-				}
-
-				// Compute staleness.
-				$post      = get_post( $post_id );
-				$pub_ts    = $post ? (int) strtotime( $post->post_date_gmt ) : 0;
-				$mod_ts    = $post ? (int) strtotime( $post->post_modified_gmt ) : 0;
-				$content   = $post ? (string) $post->post_content : '';
-				$staleness = self::staleness_flags( $pub_ts, $mod_ts, $content );
-
-				$payload = array(
-					'reason'       => $result['reason'],
-					'click_change' => $result['click_change'],
-					'recent'       => $data,
-					'prior'        => $prior,
-					'staleness'    => $staleness,
-					'flagged_at'   => $now,
-				);
-
-				update_post_meta( $post_id, self::META_DECAY, $payload );
-				update_post_meta( $post_id, self::META_FLAGGED, $now );
-
+			$payload = $this->apply_verdict( $post_id, $data, $prior_index[ $url ], $opts, '', $now );
+			if ( null !== $payload ) {
 				$flagged[ $post_id ] = array_merge( $payload, array( 'url' => $url ) );
+			}
+		}
 
-			} else {
-				// Clear decay meta for posts that have recovered.
-				delete_post_meta( $post_id, self::META_DECAY );
+		// Pages that left search entirely: a prior row but no recent one.
+		$no_impressions = array(
+			'clicks'      => 0,
+			'impressions' => 0,
+			'ctr'         => 0.0,
+			'position'    => 0.0,
+		);
+		foreach ( self::dropped_out_urls( $recent_rows, $prior_rows, self::ROW_LIMIT ) as $url ) {
+			$post_id = url_to_postid( $url );
+			if ( ! $post_id || isset( $in_recent[ $post_id ] ) ) {
+				continue;
+			}
+			$in_recent[ $post_id ] = true; // Assess each post once.
+
+			$payload = $this->apply_verdict( $post_id, $no_impressions, $prior_index[ $url ], $opts, 'dropped_out', $now );
+			if ( null !== $payload ) {
+				$flagged[ $post_id ] = array_merge( $payload, array( 'url' => $url ) );
 			}
 		}
 
@@ -311,6 +335,54 @@ class SWPS_Decay_Watchdog {
 		if ( ! empty( $flagged ) ) {
 			$this->maybe_send_alert( $flagged, $recent_rows );
 		}
+	}
+
+	/**
+	 * Assess one post and write or clear its decay meta.
+	 *
+	 * @param int    $post_id         Post ID.
+	 * @param array  $recent          Recent-window metrics (see assess()).
+	 * @param array  $prior           Prior-window metrics.
+	 * @param array  $opts            assess() options.
+	 * @param string $reason_override Reason to record instead of the classified one, or ''.
+	 * @param int    $now             Scan time.
+	 * @return array|null The payload written, or null when nothing was flagged.
+	 */
+	private function apply_verdict( int $post_id, array $recent, array $prior, array $opts, string $reason_override, int $now ): ?array {
+		$result = self::assess( $recent, $prior, $opts );
+
+		if ( ! $result['decayed'] ) {
+			// Clear decay meta for posts that have recovered.
+			delete_post_meta( $post_id, self::META_DECAY );
+			return null;
+		}
+
+		// Apply cooldown: skip posts flagged within the last 28 days.
+		$last_flagged = (int) get_post_meta( $post_id, self::META_FLAGGED, true );
+		if ( $last_flagged && ( $now - $last_flagged ) < self::COOLDOWN ) {
+			return null;
+		}
+
+		// Compute staleness.
+		$post      = get_post( $post_id );
+		$pub_ts    = $post ? (int) strtotime( $post->post_date_gmt ) : 0;
+		$mod_ts    = $post ? (int) strtotime( $post->post_modified_gmt ) : 0;
+		$content   = $post ? (string) $post->post_content : '';
+		$staleness = self::staleness_flags( $pub_ts, $mod_ts, $content );
+
+		$payload = array(
+			'reason'       => '' !== $reason_override ? $reason_override : $result['reason'],
+			'click_change' => $result['click_change'],
+			'recent'       => $recent,
+			'prior'        => $prior,
+			'staleness'    => $staleness,
+			'flagged_at'   => $now,
+		);
+
+		update_post_meta( $post_id, self::META_DECAY, $payload );
+		update_post_meta( $post_id, self::META_FLAGGED, $now );
+
+		return $payload;
 	}
 
 	/**
