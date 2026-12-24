@@ -22,6 +22,9 @@ class SWPS_Taxonomy_Meta {
 		'_swps_focus_keyword',
 	);
 
+	/**
+	 * Hook the term edit fields, admin assets and archive meta output.
+	 */
 	public function __construct() {
 		// This runs on plugins_loaded, before themes and plugins register their
 		// taxonomies on init, so the per-taxonomy hooks wait for a late init.
