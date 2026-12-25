@@ -879,7 +879,7 @@ class SWPS_REST_API {
 									?: '',
 			'secondary_keywords'   => get_post_meta( $post_id, '_swps_secondary_keywords', true ) ?: array(),
 			'internal_links_used'  => get_post_meta( $post_id, '_swps_internal_links', true ) ?: array(),
-			'estimated_word_count' => str_word_count( wp_strip_all_tags( $post->post_content ) ),
+			'estimated_word_count' => SWPS_Word_Count::count( $post->post_content ),
 		);
 
 		$scorer  = stratawp_seo()->content_scorer;

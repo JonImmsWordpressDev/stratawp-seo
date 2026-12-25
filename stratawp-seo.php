@@ -55,6 +55,9 @@ if ( $swps_is_track_ping ) {
  * factory before legacy aliases; legacy aliases before consumer classes.
  */
 
+// Shared helpers.
+require_once SWPS_PLUGIN_DIR . 'includes/class-word-count.php';
+
 // Abstract base classes.
 require_once SWPS_PLUGIN_DIR . 'includes/class-ai-provider.php';
 require_once SWPS_PLUGIN_DIR . 'includes/class-image-provider.php';

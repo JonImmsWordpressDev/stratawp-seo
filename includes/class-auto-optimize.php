@@ -685,7 +685,7 @@ class SWPS_Auto_Optimize {
 									?: '',
 			'secondary_keywords'   => get_post_meta( $post->ID, '_swps_secondary_keywords', true ) ?: array(),
 			'internal_links_used'  => get_post_meta( $post->ID, '_swps_internal_links', true ) ?: array(),
-			'estimated_word_count' => str_word_count( wp_strip_all_tags( $post->post_content ) ),
+			'estimated_word_count' => SWPS_Word_Count::count( $post->post_content ),
 		);
 		return $this->scorer->score( $post->ID, $ai_result );
 	}
@@ -704,7 +704,7 @@ class SWPS_Auto_Optimize {
 			'has_proposal'  => $has_proposal,
 			'proposal'      => $has_proposal ? $proposal : null,
 			'dismissed'     => (bool) get_post_meta( $post->ID, self::META_DISMISSED, true ),
-			'word_count'    => str_word_count( wp_strip_all_tags( $post->post_content ) ),
+			'word_count'    => SWPS_Word_Count::count( $post->post_content ),
 		);
 	}
 

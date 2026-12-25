@@ -228,7 +228,7 @@ class SWPS_Dashboard {
 					'id'         => $p->ID,
 					'title'      => $p->post_title,
 					'template'   => get_post_meta( $p->ID, '_swps_template', true ) ?: 'auto',
-					'word_count' => str_word_count( wp_strip_all_tags( $p->post_content ) ),
+					'word_count' => SWPS_Word_Count::count( $p->post_content ),
 					'model'      => get_post_meta( $p->ID, '_swps_model', true ) ?: '',
 					'score'      => (int) get_post_meta( $p->ID, '_swps_content_score', true ),
 					'status'     => $p->post_status,
