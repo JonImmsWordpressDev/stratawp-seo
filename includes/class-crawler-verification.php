@@ -540,13 +540,52 @@ class SWPS_Crawler_Verification {
 			return 'spoofed';
 		}
 
-		// Step 3: Forward re-resolve — hostname must map back to the original IP.
+		// Step 3: Forward re-resolve (A and AAAA) — hostname must map back to the original IP.
 		$resolved = @gethostbynamel( $hostname ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
-		if ( ! is_array( $resolved ) || ! in_array( $ip, $resolved, true ) ) {
-			return 'spoofed';
+		$resolved = is_array( $resolved ) ? $resolved : array();
+
+		$aaaa = @dns_get_record( $hostname, DNS_AAAA ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		if ( is_array( $aaaa ) ) {
+			foreach ( $aaaa as $record ) {
+				if ( ! empty( $record['ipv6'] ) ) {
+					$resolved[] = (string) $record['ipv6'];
+				}
+			}
 		}
 
-		return 'verified';
+		if ( empty( $resolved ) ) {
+			// No forward answers — inconclusive (DNS failure), not proof of spoofing.
+			return null;
+		}
+
+		return self::forward_matches( $ip, $resolved ) ? 'verified' : 'spoofed';
+	}
+
+	/**
+	 * Whether an IP is among the forward-resolved addresses of its PTR host.
+	 * Compares packed binary forms, so IPv6 matches however it is written
+	 * (`2a01:b740::1` equals `2a01:b740:0:0::1`).
+	 *
+	 * @param string   $ip        The IP stored in the raw row.
+	 * @param string[] $addresses A and AAAA answers for the PTR hostname.
+	 */
+	public static function forward_matches( string $ip, array $addresses ): bool {
+		$packed = @inet_pton( trim( $ip ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+		if ( false === $packed ) {
+			return false;
+		}
+
+		foreach ( $addresses as $address ) {
+			if ( ! is_string( $address ) ) {
+				continue;
+			}
+			$candidate = @inet_pton( trim( $address ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			if ( false !== $candidate && $candidate === $packed ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 
