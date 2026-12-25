@@ -20,6 +20,7 @@ class SWPS_Search_Console {
 	private const CACHE_PREFIX   = 'swps_gsc_';
 	private const CACHE_TTL      = 43200; // 12 hours.
 	private const CRON_HOOK      = 'swps_gsc_refresh_data';
+	private const CACHE_GEN      = 'swps_gsc_cache_gen';
 
 	public function __construct() {
 		add_action( 'admin_init', array( $this, 'handle_oauth_callback' ) );
@@ -148,7 +149,7 @@ class SWPS_Search_Console {
 	 * @return array Search data with 'queries', 'pages', 'daily' keys.
 	 */
 	public function get_search_data( int $days = 90 ): array {
-		$cache_key = self::CACHE_PREFIX . 'search_data_' . $days;
+		$cache_key = $this->cache_key( 'search_data_' . $days );
 		$cached    = get_transient( $cache_key );
 
 		if ( false !== $cached ) {
@@ -230,7 +231,7 @@ class SWPS_Search_Console {
 		}
 
 		$row_limit = max( 1, $row_limit );
-		$cache_key = self::CACHE_PREFIX . 'query_page_' . $days . '_' . $row_limit;
+		$cache_key = $this->cache_key( 'query_page_' . $days . '_' . $row_limit );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached ) {
 			return (array) $cached;
@@ -285,10 +286,29 @@ class SWPS_Search_Console {
 	}
 
 	/**
+	 * Transient name for a cache entry, including the current cache generation.
+	 *
+	 * @param string $suffix Entry name after the prefix.
+	 */
+	private function cache_key( string $suffix ): string {
+		return self::CACHE_PREFIX . (int) get_option( self::CACHE_GEN, 0 ) . '_' . $suffix;
+	}
+
+	/**
 	 * Clear all GSC cached data.
+	 *
+	 * Bumping the generation retires every entry, also in a persistent object
+	 * cache, where transients never reach wp_options and the DELETE below
+	 * matches nothing. Retired entries expire on their own TTL.
 	 */
 	public function clear_cache(): void {
 		global $wpdb;
+
+		update_option( self::CACHE_GEN, (int) get_option( self::CACHE_GEN, 0 ) + 1 );
+
+		if ( wp_using_ext_object_cache() ) {
+			return;
+		}
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$wpdb->query(
@@ -512,7 +532,7 @@ class SWPS_Search_Console {
 		}
 
 		$row_limit = max( 1, $row_limit );
-		$cache_key = self::CACHE_PREFIX . 'page_metrics_' . md5( $start . '_' . $end . '_' . $row_limit );
+		$cache_key = $this->cache_key( 'page_metrics_' . md5( $start . '_' . $end . '_' . $row_limit ) );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached ) {
 			return (array) $cached;
