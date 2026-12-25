@@ -421,7 +421,15 @@
                     action: 'swps_gsc_save_property',
                     nonce: swpsAdmin.nonce,
                     property: prop
-                }, function () { location.reload(); });
+                }, function (res) {
+                    if (res && res.success) {
+                        location.reload();
+                        return;
+                    }
+                    alert((res && res.data && res.data.message) || 'Could not save the property.');
+                }).fail(function () {
+                    alert('Could not save the property.');
+                });
             });
         }
 
