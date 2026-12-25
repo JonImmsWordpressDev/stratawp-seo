@@ -1423,6 +1423,11 @@ class SWPS_Settings {
 			};
 		}
 
+		// sameAs profile URLs keep their percent-encoded letters (#318).
+		if ( 'schema_social_profiles' === $key ) {
+			return array( 'SWPS_Author_Profile', 'sanitize_url_list' );
+		}
+
 		return match ( $type ) {
 			'checkbox' => function ( $value ) {
 				return $value ? 1 : 0;
