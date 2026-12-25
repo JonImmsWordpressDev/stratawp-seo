@@ -161,6 +161,37 @@ class CrawlerVerificationTest extends TestCase {
 	}
 
 	// -------------------------------------------------------------------------
+	// forward_matches — forward-confirmed rDNS comparison
+	// -------------------------------------------------------------------------
+
+	public function test_forward_matches_ipv4(): void {
+		$this->assertTrue( SWPS_Crawler_Verification::forward_matches( '66.249.64.1', array( '66.249.64.2', '66.249.64.1' ) ) );
+	}
+
+	public function test_forward_matches_ipv6_in_aaaa_answers(): void {
+		$this->assertTrue( SWPS_Crawler_Verification::forward_matches( '2a01:b740::1', array( '17.0.0.1', '2a01:b740::1' ) ) );
+	}
+
+	public function test_forward_matches_ipv6_compressed_vs_expanded(): void {
+		$this->assertTrue( SWPS_Crawler_Verification::forward_matches( '2a01:b740::1', array( '2a01:b740:0:0::1' ) ) );
+		$this->assertTrue( SWPS_Crawler_Verification::forward_matches( '2A01:B740:0000:0000:0000:0000:0000:0001', array( '2a01:b740::1' ) ) );
+	}
+
+	public function test_forward_matches_no_match(): void {
+		$this->assertFalse( SWPS_Crawler_Verification::forward_matches( '2a01:b740::1', array( '2a01:b740::2', '17.0.0.1' ) ) );
+		$this->assertFalse( SWPS_Crawler_Verification::forward_matches( '66.249.64.1', array() ) );
+	}
+
+	public function test_forward_matches_ipv4_does_not_match_mapped_ipv6(): void {
+		$this->assertFalse( SWPS_Crawler_Verification::forward_matches( '66.249.64.1', array( '::ffff:66.249.64.1' ) ) );
+	}
+
+	public function test_forward_matches_invalid_input_is_false(): void {
+		$this->assertFalse( SWPS_Crawler_Verification::forward_matches( 'not-an-ip', array( 'not-an-ip' ) ) );
+		$this->assertFalse( SWPS_Crawler_Verification::forward_matches( '66.249.64.1', array( 'garbage', null, 42 ) ) );
+	}
+
+	// -------------------------------------------------------------------------
 	// client_ip — proxy modes
 	// -------------------------------------------------------------------------
 
