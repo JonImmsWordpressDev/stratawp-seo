@@ -140,21 +140,42 @@ class SWPS_Author_Profile {
 			: '';
 		update_user_meta( $user_id, self::META_CREDENTIALS, $credentials );
 
-		// sameAs URLs — sanitize each line as a URL.
+		// sameAs URLs, one per line.
 		$raw_sameas = isset( $_POST['swps_sameas'] )
-			? sanitize_textarea_field( wp_unslash( $_POST['swps_sameas'] ) )
+			? wp_unslash( $_POST['swps_sameas'] ) // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized per line by sanitize_url_list().
 			: '';
 
-		$lines      = array_filter( array_map( 'trim', explode( "\n", $raw_sameas ) ) );
+		update_user_meta( $user_id, self::META_SAMEAS, self::sanitize_url_list( $raw_sameas ) );
+	}
+
+	/**
+	 * Sanitize a newline-separated list of http(s) URLs.
+	 *
+	 * Each line goes through esc_url_raw() on its own. sanitize_textarea_field()
+	 * is not run first: it deletes percent-encoded octets (%C3%BC), which breaks
+	 * profile URLs with accented or non-Latin letters.
+	 *
+	 * @param mixed $raw Raw textarea value (already unslashed).
+	 * @return string One clean URL per line; non-URL and blank lines dropped.
+	 */
+	public static function sanitize_url_list( $raw ): string {
+		if ( ! is_string( $raw ) || '' === $raw ) {
+			return '';
+		}
+
 		$clean_urls = array();
-		foreach ( $lines as $line ) {
-			$url = esc_url_raw( $line );
+		foreach ( preg_split( '/\r\n|\r|\n/', $raw ) as $line ) {
+			$line = trim( $line );
+			if ( '' === $line ) {
+				continue;
+			}
+			$url = esc_url_raw( $line, array( 'http', 'https' ) );
 			if ( '' !== $url ) {
 				$clean_urls[] = $url;
 			}
 		}
 
-		update_user_meta( $user_id, self::META_SAMEAS, implode( "\n", $clean_urls ) );
+		return implode( "\n", $clean_urls );
 	}
 
 	// -------------------------------------------------------------------------
