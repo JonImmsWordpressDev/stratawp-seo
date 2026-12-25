@@ -198,6 +198,14 @@ class SWPS_Analytics_Tracker {
 			return;
 		}
 
+		// page_url and referrer are VARCHAR(500): wpdb refuses the whole row,
+		// rather than cutting, when a value is longer than its column.
+		foreach ( array( 'page_url', 'referrer' ) as $field ) {
+			if ( isset( $data[ $field ] ) && is_string( $data[ $field ] ) ) {
+				$data[ $field ] = self::fit_url( $data[ $field ] );
+			}
+		}
+
 		$table = $wpdb->prefix . self::RAW_TABLE;
 
 		$wpdb->insert(
@@ -216,6 +224,49 @@ class SWPS_Analytics_Tracker {
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 		wp_send_json_success();
+	}
+
+	/** Length of the page_url and referrer columns. */
+	public const URL_MAX_LEN = 500;
+
+	/**
+	 * Shorten a URL to fit a column of $max characters: drop the fragment,
+	 * then the query string, then cut the path at a character boundary
+	 * without leaving half a percent-escape.
+	 *
+	 * @param string $url The sanitized URL.
+	 * @param int    $max Maximum length in bytes (never more characters).
+	 */
+	public static function fit_url( string $url, int $max = self::URL_MAX_LEN ): string {
+		if ( strlen( $url ) <= $max ) {
+			return $url;
+		}
+
+		$hash = strpos( $url, '#' );
+		if ( false !== $hash ) {
+			$url = substr( $url, 0, $hash );
+			if ( strlen( $url ) <= $max ) {
+				return $url;
+			}
+		}
+
+		$query = strpos( $url, '?' );
+		if ( false !== $query ) {
+			$url = substr( $url, 0, $query );
+			if ( strlen( $url ) <= $max ) {
+				return $url;
+			}
+		}
+
+		$url = mb_strcut( $url, 0, max( 0, $max ), 'UTF-8' );
+
+		// A '%' in the last two bytes starts an escape the cut left incomplete.
+		$percent = strrpos( substr( $url, -2 ), '%' );
+		if ( false !== $percent ) {
+			$url = substr( $url, 0, strlen( $url ) - 2 + $percent );
+		}
+
+		return $url;
 	}
 
 	/** Hits one visitor (salted IP hash) may record per window. */
