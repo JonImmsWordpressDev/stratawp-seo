@@ -13,6 +13,7 @@ class SWPS_Cache_Manager {
 
 	private const CACHE_PREFIX = 'swps_cache_';
 	private const DEFAULT_TTL  = HOUR_IN_SECONDS;
+	private const CACHE_GEN    = 'swps_cache_gen';
 
 	public function __construct() {
 		add_action( 'save_post', array( $this, 'invalidate_on_post_save' ), 10, 2 );
@@ -26,7 +27,7 @@ class SWPS_Cache_Manager {
 	 * @return mixed|false Cached value or false if not found.
 	 */
 	public function get( string $key ): mixed {
-		return get_transient( self::CACHE_PREFIX . $key );
+		return get_transient( $this->transient_name( $key ) );
 	}
 
 	/**
@@ -37,7 +38,7 @@ class SWPS_Cache_Manager {
 	 * @param int    $ttl   Time to live in seconds.
 	 */
 	public function set( string $key, mixed $value, int $ttl = self::DEFAULT_TTL ): void {
-		set_transient( self::CACHE_PREFIX . $key, $value, $ttl );
+		set_transient( $this->transient_name( $key ), $value, $ttl );
 	}
 
 	/**
@@ -46,14 +47,24 @@ class SWPS_Cache_Manager {
 	 * @param string $key Cache key.
 	 */
 	public function delete( string $key ): void {
-		delete_transient( self::CACHE_PREFIX . $key );
+		delete_transient( $this->transient_name( $key ) );
 	}
 
 	/**
 	 * Clear all plugin caches.
+	 *
+	 * Bumping the generation retires every entry, also in a persistent object
+	 * cache, where transients never reach wp_options and the DELETE below
+	 * matches nothing. Retired entries expire on their own TTL.
 	 */
 	public function invalidate_all(): void {
 		global $wpdb;
+
+		update_option( self::CACHE_GEN, (int) get_option( self::CACHE_GEN, 0 ) + 1 );
+
+		if ( wp_using_ext_object_cache() ) {
+			return;
+		}
 
 		// Delete all transients with our prefix.
 		$wpdb->query(
@@ -63,6 +74,15 @@ class SWPS_Cache_Manager {
 				'_transient_timeout_' . self::CACHE_PREFIX . '%'
 			)
 		);
+	}
+
+	/**
+	 * Transient name for a key, including the current cache generation.
+	 *
+	 * @param string $key Cache key.
+	 */
+	private function transient_name( string $key ): string {
+		return self::CACHE_PREFIX . (int) get_option( self::CACHE_GEN, 0 ) . '_' . $key;
 	}
 
 	/**
