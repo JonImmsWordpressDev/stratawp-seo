@@ -398,12 +398,44 @@ class SWPS_Analytics_Dashboard {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
-		$property = esc_url_raw( $_POST['property'] ?? '' );
+		// Not esc_url_raw(): it empties Domain properties (sc-domain:example.com).
+		// The value is kept only when it exactly matches one the account returns.
+		$submitted = isset( $_POST['property'] ) ? (string) wp_unslash( $_POST['property'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- checked against get_properties() below.
+		$property  = self::match_property( $submitted, $this->search_console->get_properties() );
+
+		if ( '' === $property ) {
+			wp_send_json_error( array( 'message' => __( 'That property is not in your Search Console account. Reload the page and pick it again.', 'stratawp-seo' ) ) );
+		}
+
 		update_option( 'swps_gsc_property', $property );
 
 		$this->search_console->clear_cache();
 
 		wp_send_json_success();
+	}
+
+	/**
+	 * Return the submitted property if the account lists it exactly, else ''.
+	 *
+	 * Covers both URL-prefix (https://example.com/) and Domain
+	 * (sc-domain:example.com) properties.
+	 *
+	 * @param string $submitted  Property sent by the picker.
+	 * @param array  $properties Properties from SWPS_Search_Console::get_properties().
+	 * @return string
+	 */
+	public static function match_property( string $submitted, array $properties ): string {
+		if ( '' === $submitted ) {
+			return '';
+		}
+
+		foreach ( $properties as $property ) {
+			if ( is_string( $property ) && $property === $submitted ) {
+				return $property;
+			}
+		}
+
+		return '';
 	}
 
 	/**
