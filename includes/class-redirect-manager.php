@@ -19,6 +19,12 @@ class SWPS_Redirect_Manager {
 	private const LOG_TABLE       = 'swps_404_log';
 	private const CACHE_KEY       = 'swps_redirects_cache';
 
+	/**
+	 * Most descendants redirected when a hierarchical post's URL changes, so a
+	 * huge page tree cannot stall a save.
+	 */
+	public const MAX_DESCENDANT_REDIRECTS = 200;
+
 	public function __construct() {
 		// Execute redirects — must be very early.
 		add_action( 'template_redirect', array( $this, 'maybe_redirect' ), 1 );
@@ -397,25 +403,125 @@ class SWPS_Redirect_Manager {
 	}
 
 	/**
-	 * Detect slug changes and auto-create 301 redirects.
+	 * Detect slug and parent changes and auto-create 301 redirects.
+	 *
+	 * A hierarchical post's URL also changes when it moves under another
+	 * parent, and every published descendant's URL changes with it, so those
+	 * old URLs are redirected too.
+	 *
+	 * @param int      $post_id     Post ID.
+	 * @param \WP_Post $post_after  The post after the update.
+	 * @param \WP_Post $post_before The post before the update.
 	 */
 	public function detect_slug_change( int $post_id, \WP_Post $post_after, \WP_Post $post_before ): void {
 		if ( 'publish' !== $post_before->post_status || 'publish' !== $post_after->post_status ) {
 			return;
 		}
 
-		if ( $post_before->post_name === $post_after->post_name ) {
+		if ( $post_before->post_name === $post_after->post_name && (int) $post_before->post_parent === (int) $post_after->post_parent ) {
 			return;
 		}
 
-		// $post_before still carries the old post_name, so its permalink is the old URL.
+		// $post_before still carries the old post_name and post_parent, so its permalink is the old URL.
 		$paths = self::slug_change_paths( (string) get_permalink( $post_before ), (string) get_permalink( $post_id ) );
 
-		if ( $paths ) {
-			$this->clear_slug_change_conflicts( $paths[0], $paths[1] );
-			// The new path is the same live post, even when it is the posts page.
-			$this->add_redirect( $paths[0], $paths[1], 301, false, true );
+		if ( ! $paths ) {
+			return;
 		}
+
+		$this->add_slug_change_redirect( $paths[0], $paths[1] );
+
+		if ( is_post_type_hierarchical( $post_after->post_type ) ) {
+			$this->redirect_descendants( $post_id, $post_after->post_type, $paths[0], $paths[1] );
+		}
+	}
+
+	/**
+	 * Add one slug-change redirect, after clearing the redirects it conflicts with.
+	 *
+	 * @param string $old_path Path before the change.
+	 * @param string $new_path Path after the change.
+	 */
+	private function add_slug_change_redirect( string $old_path, string $new_path ): void {
+		$this->clear_slug_change_conflicts( $old_path, $new_path );
+		// The new path is the same live post, even when it is the posts page.
+		$this->add_redirect( $old_path, $new_path, 301, false, true );
+	}
+
+	/**
+	 * Redirect the old URLs of a hierarchical post's published descendants,
+	 * whose paths all changed with their ancestor's.
+	 *
+	 * @param int    $post_id   The post whose path changed.
+	 * @param string $post_type Its post type.
+	 * @param string $old_path  Its path before the change.
+	 * @param string $new_path  Its path after the change.
+	 */
+	private function redirect_descendants( int $post_id, string $post_type, string $old_path, string $new_path ): void {
+		$descendants = get_pages(
+			array(
+				'child_of'    => $post_id,
+				'post_type'   => $post_type,
+				'post_status' => 'publish',
+			)
+		);
+
+		if ( ! is_array( $descendants ) || ! $descendants ) {
+			return;
+		}
+
+		if ( count( $descendants ) > self::MAX_DESCENDANT_REDIRECTS ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operational warning for site owners.
+			error_log(
+				sprintf(
+					'[StrataWP SEO] %s %d changed URL with %d published descendants; only the first %d were redirected.',
+					$post_type,
+					$post_id,
+					count( $descendants ),
+					self::MAX_DESCENDANT_REDIRECTS
+				)
+			);
+			$descendants = array_slice( $descendants, 0, self::MAX_DESCENDANT_REDIRECTS );
+		}
+
+		foreach ( $descendants as $descendant ) {
+			$child_new = wp_parse_url( (string) get_permalink( $descendant ), PHP_URL_PATH );
+			if ( ! is_string( $child_new ) ) {
+				continue;
+			}
+
+			$child_old = self::descendant_old_path( $old_path, $new_path, $child_new );
+			if ( null !== $child_old ) {
+				$this->add_slug_change_redirect( $child_old, $child_new );
+			}
+		}
+	}
+
+	/**
+	 * Old path of a descendant whose ancestor moved from $old_parent to
+	 * $new_parent: its current path with the ancestor's new path swapped for
+	 * the old one. Null when the descendant's path is not under the new
+	 * ancestor path (a custom permalink filter, say), or nothing changed.
+	 *
+	 * @param string $old_parent Ancestor path before the change.
+	 * @param string $new_parent Ancestor path after the change.
+	 * @param string $child_new  Descendant path now.
+	 */
+	public static function descendant_old_path( string $old_parent, string $new_parent, string $child_new ): ?string {
+		$old    = rtrim( $old_parent, '/' );
+		$new    = rtrim( $new_parent, '/' );
+		$prefix = $new . '/';
+
+		if ( '' === $old || '' === $new || $old === $new || ! str_starts_with( $child_new, $prefix ) ) {
+			return null;
+		}
+
+		$rest = substr( $child_new, strlen( $prefix ) );
+		if ( '' === trim( $rest, '/' ) ) {
+			return null;
+		}
+
+		return $old . '/' . $rest;
 	}
 
 	/**
