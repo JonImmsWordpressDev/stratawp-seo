@@ -175,6 +175,52 @@ class CannibalizationTest extends TestCase {
 		$this->assertSame( 'cannibal', $result );
 	}
 
+	/**
+	 * Site-name words only match whole query words: "the" does not exclude "theme", "-" is not a token.
+	 */
+	public function test_brand_tokens_match_whole_words_only(): void {
+		$tokens = SWPS_Cannibalization::brand_tokens( 'The Coffee Shop - Omaha' );
+		$this->assertSame( array( 'coffee', 'shop', 'omaha' ), $tokens );
+
+		$finding = array( 'query' => 'wordpress theme setup', 'pages' => array() );
+		$this->assertSame( 'cannibal', SWPS_Cannibalization::classify_finding( $finding, $tokens ) );
+
+		$finding = array( 'query' => 'cold-brew ratio', 'pages' => array() );
+		$this->assertSame( 'cannibal', SWPS_Cannibalization::classify_finding( $finding, $tokens ) );
+
+		$finding = array( 'query' => 'best coffee in omaha', 'pages' => array() );
+		$this->assertSame( 'excluded', SWPS_Cannibalization::classify_finding( $finding, $tokens ) );
+	}
+
+	/**
+	 * Non-ASCII capitals in the site name still match lowercase queries.
+	 */
+	public function test_brand_tokens_lowercase_non_ascii(): void {
+		$tokens  = SWPS_Cannibalization::brand_tokens( 'Élan Bakery' );
+		$finding = array( 'query' => 'élan opening hours', 'pages' => array() );
+		$this->assertSame( 'excluded', SWPS_Cannibalization::classify_finding( $finding, $tokens ) );
+	}
+
+	/**
+	 * Entities in the stored site name are decoded, and "&" does not become a token.
+	 */
+	public function test_brand_tokens_decode_entities(): void {
+		$this->assertSame( array( 'smith', 'sons', 'café' ), SWPS_Cannibalization::brand_tokens( 'Smith &amp; Sons Caf&eacute;' ) );
+	}
+
+	/**
+	 * A multi-word token from the filter matches only the whole phrase.
+	 */
+	public function test_classify_multi_word_brand_token(): void {
+		$tokens = array( 'Acme Corp' );
+
+		$finding = array( 'query' => 'acme corp pricing', 'pages' => array() );
+		$this->assertSame( 'excluded', SWPS_Cannibalization::classify_finding( $finding, $tokens ) );
+
+		$finding = array( 'query' => 'acme pricing', 'pages' => array() );
+		$this->assertSame( 'cannibal', SWPS_Cannibalization::classify_finding( $finding, $tokens ) );
+	}
+
 	// =========================================================================
 	// pick_winner
 	// =========================================================================

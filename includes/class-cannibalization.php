@@ -172,19 +172,47 @@ class SWPS_Cannibalization {
 	}
 
 	/**
+	 * Brand tokens from a site name: whole words, lowercased, without short words and stopwords.
+	 *
+	 * @param  string $site_name Site name as stored (may hold HTML entities).
+	 * @return string[]
+	 */
+	public static function brand_tokens( string $site_name ): array {
+		$name  = html_entity_decode( $site_name, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$stops = array( 'the', 'and', 'of', 'for' );
+		$out   = array();
+		foreach ( self::words( $name ) as $word ) {
+			if ( mb_strlen( $word, 'UTF-8' ) >= 3 && ! in_array( $word, $stops, true ) ) {
+				$out[] = $word;
+			}
+		}
+		return array_values( array_unique( $out ) );
+	}
+
+	/**
+	 * Split text into lowercase words of letters and digits, in any script.
+	 *
+	 * @param  string $text Text to split.
+	 * @return string[]
+	 */
+	private static function words( string $text ): array {
+		return (array) preg_split( '/[^\p{L}\p{N}]+/u', mb_strtolower( $text, 'UTF-8' ), -1, PREG_SPLIT_NO_EMPTY );
+	}
+
+	/**
 	 * Classify a finding: brand/pagination → 'excluded'; archive-vs-post pair → 'review'; else 'cannibal'.
 	 *
 	 * @param  array    $finding      {query: string, pages: array}.
-	 * @param  string[] $brand_tokens Lowercase tokens to treat as brand queries.
+	 * @param  string[] $brand_tokens Brand words or phrases, matched as whole words in any case.
 	 * @return string 'cannibal' | 'review' | 'excluded'
 	 */
 	public static function classify_finding( array $finding, array $brand_tokens ): string {
-		$query = strtolower( (string) ( $finding['query'] ?? '' ) );
+		$query = ' ' . implode( ' ', self::words( (string) ( $finding['query'] ?? '' ) ) ) . ' ';
 		$pages = (array) ( $finding['pages'] ?? array() );
 
 		foreach ( $brand_tokens as $token ) {
-			$token = strtolower( (string) $token );
-			if ( '' !== $token && ( false !== strpos( $query, $token ) ) ) {
+			$token = implode( ' ', self::words( (string) $token ) );
+			if ( '' !== $token && ( false !== strpos( $query, ' ' . $token . ' ' ) ) ) {
 				return 'excluded';
 			}
 		}
@@ -287,7 +315,7 @@ class SWPS_Cannibalization {
 
 		$brand_tokens = (array) apply_filters(
 			'swps_cannibal_brand_tokens',
-			array_filter( array_map( 'strtolower', explode( ' ', (string) get_bloginfo( 'name' ) ) ) )
+			self::brand_tokens( (string) get_bloginfo( 'name' ) )
 		);
 
 		$seen_hashes = array();
