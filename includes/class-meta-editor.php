@@ -1021,7 +1021,8 @@ class SWPS_Meta_Editor {
 		if ( $post_id <= 0 ) {
 			return;
 		}
-		$author_id = (int) get_post_field( 'post_author', $post_id );
+		$post      = get_post( $post_id );
+		$author_id = $post ? (int) $post->post_author : 0;
 		$creator   = $author_id > 0 ? self::x_handle_from_urls( SWPS_Author_Profile::get_sameas( $author_id ) ) : '';
 
 		/**
