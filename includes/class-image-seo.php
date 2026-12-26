@@ -316,8 +316,11 @@ class SWPS_Image_SEO {
 	/**
 	 * Belt-and-braces lazy-loading on rendered post content. WP core adds
 	 * loading="lazy" automatically since 5.5 for content images, but only
-	 * when `width`/`height` are present. This pass adds it to anything
-	 * that's still missing.
+	 * when `width`/`height` are present. This pass adds it to images that
+	 * lack them. An image with both dimensions and no loading attribute is
+	 * one core decided on: since 6.3 it keeps the first content images
+	 * eager (wp_omit_loading_attr_threshold()) because they are likely
+	 * above the fold, so it is left alone.
 	 */
 	public function enforce_lazy_loading( string $html ): string {
 		if ( '' === trim( $html ) || false === stripos( $html, '<img' ) ) {
@@ -337,6 +340,9 @@ class SWPS_Image_SEO {
 				// image defers the largest paint and regresses LCP, and the pair
 				// fetchpriority="high" loading="lazy" is self-contradictory.
 				if ( preg_match( '/\bfetchpriority\s*=\s*["\']?high/i', $attrs ) ) {
+					return $m[0];
+				}
+				if ( preg_match( '/(?<![\w-])width\s*=/i', $attrs ) && preg_match( '/(?<![\w-])height\s*=/i', $attrs ) ) {
 					return $m[0];
 				}
 				// Keep a self-closing slash at the end of the tag, not in front
