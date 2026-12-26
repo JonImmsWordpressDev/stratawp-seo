@@ -825,7 +825,7 @@ class SWPS_Sitemap_Manager {
 				printf(
 					"<sitemap>\n  <loc>%s</loc>\n  <lastmod>%s</lastmod>\n</sitemap>\n",
 					esc_url( home_url( "/{$pt}-sitemap{$suffix}.xml" ) ),
-					$this->get_post_type_lastmod( $pt )
+					esc_xml( $this->get_post_type_page_lastmod( $pt, $i ) )
 				);
 			}
 		}
@@ -890,8 +890,10 @@ class SWPS_Sitemap_Manager {
 				'post_status'    => 'publish',
 				'posts_per_page' => $this->get_urls_per_sitemap(),
 				'offset'         => $offset,
-				'orderby'        => 'modified',
-				'order'          => 'DESC',
+				// A stable order keeps each post on the same page for life,
+				// so an edit changes only its own page (issue #320).
+				'orderby'        => 'ID',
+				'order'          => 'ASC',
 				'no_found_rows'  => true,
 				'fields'         => 'ids',
 			)
@@ -1255,6 +1257,38 @@ class SWPS_Sitemap_Manager {
 		// Only `page` is listed with nothing published (for the homepage URL),
 		// so fall back to the site lastmod rather than the current time.
 		return $date ? gmdate( 'Y-m-d\TH:i:s+00:00', strtotime( $date ) ) : $this->get_site_lastmod();
+	}
+
+	/**
+	 * Lastmod for one page of a post type sitemap: the latest change among
+	 * the posts on that page, in the order render_post_type_sitemap() uses.
+	 *
+	 * @param string $post_type Post type.
+	 * @param int    $page      Page number, from 1.
+	 */
+	private function get_post_type_page_lastmod( string $post_type, int $page ): string {
+		global $wpdb;
+		$per_page = $this->get_urls_per_sitemap();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the index that calls this is cached as a whole.
+		$date = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT MAX(post_modified_gmt) FROM ( SELECT post_modified_gmt FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' ORDER BY ID ASC LIMIT %d OFFSET %d ) AS swps_page",
+				$post_type,
+				$per_page,
+				self::page_offset( $page, $per_page )
+			)
+		);
+		if ( ! $date ) {
+			return $this->get_post_type_lastmod( $post_type );
+		}
+		$lastmod = gmdate( 'Y-m-d\TH:i:s+00:00', strtotime( $date ) );
+
+		// Page 1 of the page sitemap also lists the homepage, dated by the
+		// site lastmod, so that file changes whenever the site does.
+		if ( 'page' === $post_type && 1 === $page ) {
+			$lastmod = max( $lastmod, $this->get_site_lastmod() );
+		}
+		return $lastmod;
 	}
 
 	/**
