@@ -202,13 +202,16 @@ $preview = $local->build_schema();
 			<h2 style="margin-top:0"><?php esc_html_e( 'Opening hours', 'stratawp-seo' ); ?></h2>
 			<p class="description" style="margin-top:0">
 				<?php esc_html_e( 'Use 24-hour format (e.g. 09:00 / 17:30). Tick "Closed" for days you are not open.', 'stratawp-seo' ); ?>
+				<?php esc_html_e( 'Closed for lunch or a split shift? Put the second range in "Open again" / "Close again"; leave them empty otherwise.', 'stratawp-seo' ); ?>
 			</p>
-			<table class="widefat striped" style="max-width:680px">
+			<table class="widefat striped" style="max-width:900px">
 				<thead>
 					<tr>
 						<th><?php esc_html_e( 'Day', 'stratawp-seo' ); ?></th>
 						<th><?php esc_html_e( 'Open', 'stratawp-seo' ); ?></th>
 						<th><?php esc_html_e( 'Close', 'stratawp-seo' ); ?></th>
+						<th><?php esc_html_e( 'Open again', 'stratawp-seo' ); ?></th>
+						<th><?php esc_html_e( 'Close again', 'stratawp-seo' ); ?></th>
 						<th><?php esc_html_e( 'Closed', 'stratawp-seo' ); ?></th>
 					</tr>
 				</thead>
@@ -231,6 +234,16 @@ $preview = $local->build_schema();
 						<td>
 							<input type="time" name="<?php echo esc_attr( $name ); ?>[close]"
 									value="<?php echo esc_attr( $row['close'] ?? '' ); ?>" />
+						</td>
+						<td>
+							<input type="time" name="<?php echo esc_attr( $name ); ?>[open2]"
+									aria-label="<?php echo esc_attr( sprintf( /* translators: %s: day name */ __( '%s, open again', 'stratawp-seo' ), $day_key ) ); ?>"
+									value="<?php echo esc_attr( $row['open2'] ?? '' ); ?>" />
+						</td>
+						<td>
+							<input type="time" name="<?php echo esc_attr( $name ); ?>[close2]"
+									aria-label="<?php echo esc_attr( sprintf( /* translators: %s: day name */ __( '%s, close again', 'stratawp-seo' ), $day_key ) ); ?>"
+									value="<?php echo esc_attr( $row['close2'] ?? '' ); ?>" />
 						</td>
 						<td>
 							<label>
