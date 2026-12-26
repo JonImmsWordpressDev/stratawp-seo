@@ -198,24 +198,94 @@ class SWPS_Local_SEO {
 		$clean['area_served'] = implode( "\n", array_slice( $lines, 0, 25 ) );
 
 		// Hours — keyed by canonical day name.
-		$clean['hours'] = array();
-		$hours_in       = isset( $input['hours'] ) && is_array( $input['hours'] ) ? $input['hours'] : array();
-		foreach ( array_keys( self::DAYS ) as $day ) {
-			$row                    = isset( $hours_in[ $day ] ) && is_array( $hours_in[ $day ] ) ? $hours_in[ $day ] : array();
-			$closed                 = ! empty( $row['closed'] ) ? 1 : 0;
-			$open                   = isset( $row['open'] ) ? $this->normalize_time( $row['open'] ) : '';
-			$close                  = isset( $row['close'] ) ? $this->normalize_time( $row['close'] ) : '';
-			$clean['hours'][ $day ] = array(
-				'closed' => $closed,
-				'open'   => $closed ? '' : $open,
-				'close'  => $closed ? '' : $close,
-			);
-		}
+		$clean['hours'] = self::sanitize_hours( $input['hours'] ?? array() );
 
 		return $clean;
 	}
 
-	private function normalize_time( string $val ): string {
+	/**
+	 * Clean the weekly hours, keyed by canonical day name.
+	 *
+	 * Each day has `open` / `close` and an optional second range in `open2` /
+	 * `close2` (split hours, e.g. a lunch break). The second range is kept only
+	 * when both of its times are set. "Closed" clears every time.
+	 *
+	 * @param mixed $hours_in Raw hours from the settings form.
+	 * @return array<string, array{closed: int, open: string, close: string, open2: string, close2: string}>
+	 */
+	public static function sanitize_hours( $hours_in ): array {
+		$hours_in = is_array( $hours_in ) ? $hours_in : array();
+		$hours    = array();
+		foreach ( array_keys( self::DAYS ) as $day ) {
+			$row    = isset( $hours_in[ $day ] ) && is_array( $hours_in[ $day ] ) ? $hours_in[ $day ] : array();
+			$closed = ! empty( $row['closed'] ) ? 1 : 0;
+			$open   = isset( $row['open'] ) ? self::normalize_time( (string) $row['open'] ) : '';
+			$close  = isset( $row['close'] ) ? self::normalize_time( (string) $row['close'] ) : '';
+			$open2  = isset( $row['open2'] ) ? self::normalize_time( (string) $row['open2'] ) : '';
+			$close2 = isset( $row['close2'] ) ? self::normalize_time( (string) $row['close2'] ) : '';
+			if ( $closed || '' === $open2 || '' === $close2 ) {
+				$open2  = '';
+				$close2 = '';
+			}
+			$hours[ $day ] = array(
+				'closed' => $closed,
+				'open'   => $closed ? '' : $open,
+				'close'  => $closed ? '' : $close,
+				'open2'  => $open2,
+				'close2' => $close2,
+			);
+		}
+		return $hours;
+	}
+
+	/**
+	 * Build the openingHoursSpecification list from stored weekly hours: one
+	 * entry per complete range, in day order, the earlier range first.
+	 *
+	 * @param mixed $hours Stored hours keyed by canonical day name.
+	 * @return array<int, array<string, string>>
+	 */
+	public static function opening_hours_spec( $hours ): array {
+		$hours   = is_array( $hours ) ? $hours : array();
+		$opening = array();
+		foreach ( array_keys( self::DAYS ) as $day ) {
+			$row = $hours[ $day ] ?? array();
+			if ( ! is_array( $row ) || empty( $row ) || ! empty( $row['closed'] ) ) {
+				continue;
+			}
+			$ranges = array();
+			foreach ( array( array( 'open', 'close' ), array( 'open2', 'close2' ) ) as $keys ) {
+				$open  = (string) ( $row[ $keys[0] ] ?? '' );
+				$close = (string) ( $row[ $keys[1] ] ?? '' );
+				if ( '' !== $open && '' !== $close ) {
+					$ranges[] = array( $open, $close );
+				}
+			}
+			usort(
+				$ranges,
+				static function ( array $a, array $b ): int {
+					return $a[0] <=> $b[0];
+				}
+			);
+			foreach ( $ranges as $range ) {
+				$opening[] = array(
+					'@type'     => 'OpeningHoursSpecification',
+					'dayOfWeek' => 'https://schema.org/' . $day,
+					'opens'     => $range[0],
+					'closes'    => $range[1],
+				);
+			}
+		}
+		return $opening;
+	}
+
+	/**
+	 * A 24-hour HH:MM time, or '' for anything else.
+	 *
+	 * @param string $val Raw time.
+	 * @return string
+	 */
+	private static function normalize_time( string $val ): string {
 		$val = trim( $val );
 		if ( '' === $val ) {
 			return '';
@@ -347,25 +417,8 @@ class SWPS_Local_SEO {
 			$schema['logo']  = $logo;
 		}
 
-		// Hours.
-		$opening = array();
-		foreach ( array_keys( self::DAYS ) as $day ) {
-			$row = $d['hours'][ $day ] ?? array();
-			if ( empty( $row ) || ! empty( $row['closed'] ) ) {
-				continue;
-			}
-			$open  = (string) ( $row['open'] ?? '' );
-			$close = (string) ( $row['close'] ?? '' );
-			if ( '' === $open || '' === $close ) {
-				continue;
-			}
-			$opening[] = array(
-				'@type'     => 'OpeningHoursSpecification',
-				'dayOfWeek' => 'https://schema.org/' . $day,
-				'opens'     => $open,
-				'closes'    => $close,
-			);
-		}
+		// Hours: one entry per range, so split hours list a weekday twice.
+		$opening = self::opening_hours_spec( $d['hours'] );
 		if ( ! empty( $opening ) ) {
 			$schema['openingHoursSpecification'] = $opening;
 		}
