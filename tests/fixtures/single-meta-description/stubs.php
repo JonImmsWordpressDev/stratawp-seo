@@ -97,3 +97,12 @@ function esc_attr( $text ) {
 function esc_url( $url ) {
 	return (string) $url;
 }
+function get_locale() {
+	return 'en_US';
+}
+function get_post_time( $format = 'U', $gmt = false, $post = null ) {
+	return '2026-01-01T00:00:00+00:00';
+}
+function get_post_modified_time( $format = 'U', $gmt = false, $post = null ) {
+	return '2026-01-01T00:00:00+00:00';
+}

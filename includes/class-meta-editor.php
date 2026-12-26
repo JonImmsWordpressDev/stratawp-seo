@@ -722,7 +722,7 @@ class SWPS_Meta_Editor {
 	 * (LinkedIn's crawler skips WebP) and dimensions become available.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return array{url: string, width: int, height: int} Empty url when no image exists.
+	 * @return array{url: string, width: int, height: int, id: int} Empty url when no image exists; id is the featured image's attachment ID, 0 for any other source.
 	 */
 	private function get_social_image( int $post_id ): array {
 		$manual = (string) get_post_meta( $post_id, '_swps_social_image', true );
@@ -731,6 +731,7 @@ class SWPS_Meta_Editor {
 				'url'    => $manual,
 				'width'  => 0,
 				'height' => 0,
+				'id'     => 0,
 			);
 		}
 
@@ -742,18 +743,31 @@ class SWPS_Meta_Editor {
 					'url'    => $resolved['url'],
 					'width'  => $resolved['width'],
 					'height' => $resolved['height'],
+					'id'     => (int) $thumb_id,
 				);
 			}
 		}
 
-		$fallback = (string) get_the_post_thumbnail_url( $post_id, 'large' )
-				?: (string) get_option( 'swps_schema_logo', '' )
-				?: (string) get_site_icon_url( 512 );
+		$thumb_url = (string) get_the_post_thumbnail_url( $post_id, 'large' );
+		if ( '' !== $thumb_url ) {
+			return array(
+				'url'    => $thumb_url,
+				'width'  => 0,
+				'height' => 0,
+				'id'     => (int) $thumb_id,
+			);
+		}
+
+		$fallback = (string) get_option( 'swps_schema_logo', '' );
+		if ( '' === $fallback ) {
+			$fallback = (string) get_site_icon_url( 512 );
+		}
 
 		return array(
 			'url'    => $fallback,
 			'width'  => 0,
 			'height' => 0,
+			'id'     => 0,
 		);
 	}
 
@@ -830,7 +844,9 @@ class SWPS_Meta_Editor {
 		$image = $this->get_social_image( $post_id );
 
 		// Posts are articles; the front page and other pages are websites.
-		printf( '<meta property="og:type" content="%s" />' . "\n", esc_attr( is_singular( 'post' ) ? 'article' : 'website' ) );
+		$is_article = is_singular( 'post' );
+		self::print_og_locale();
+		printf( '<meta property="og:type" content="%s" />' . "\n", esc_attr( $is_article ? 'article' : 'website' ) );
 		printf( '<meta property="og:title" content="%s" />' . "\n", esc_attr( $title ) );
 		if ( '' !== $desc ) {
 			printf( '<meta property="og:description" content="%s" />' . "\n", esc_attr( $desc ) );
@@ -842,8 +858,15 @@ class SWPS_Meta_Editor {
 				printf( '<meta property="og:image:width" content="%d" />' . "\n", $image['width'] );
 				printf( '<meta property="og:image:height" content="%d" />' . "\n", $image['height'] );
 			}
+			$alt = self::image_alt( $image['id'] );
+			if ( '' !== $alt ) {
+				printf( '<meta property="og:image:alt" content="%s" />' . "\n", esc_attr( $alt ) );
+			}
 		}
 		printf( '<meta property="og:site_name" content="%s" />' . "\n", esc_attr( get_bloginfo( 'name' ) ) );
+		if ( $is_article ) {
+			self::print_article_times( $post_id );
+		}
 	}
 
 	/**
@@ -866,6 +889,10 @@ class SWPS_Meta_Editor {
 		}
 		if ( $image['url'] ) {
 			printf( '<meta name="twitter:image" content="%s" />' . "\n", esc_url( $image['url'] ) );
+			$alt = self::image_alt( $image['id'] );
+			if ( '' !== $alt ) {
+				printf( '<meta name="twitter:image:alt" content="%s" />' . "\n", esc_attr( $alt ) );
+			}
 		}
 	}
 
@@ -878,5 +905,84 @@ class SWPS_Meta_Editor {
 	public static function og_url( int $post_id ): string {
 		$canonical = (string) get_post_meta( $post_id, '_swps_canonical_url', true );
 		return '' !== $canonical ? $canonical : (string) get_permalink( $post_id );
+	}
+
+	/**
+	 * A WordPress locale in the language_TERRITORY form og:locale expects:
+	 * variants such as de_DE_formal or pt_PT_ao90 lose their suffix.
+	 *
+	 * @param string $locale WordPress locale, e.g. from get_locale().
+	 * @return string Empty when the locale has no usable language code.
+	 */
+	public static function og_locale_value( string $locale ): string {
+		if ( ! preg_match( '/^([a-z]{2,3})(?:_([A-Z]{2}))?(?:_|$)/', $locale, $m ) ) {
+			return '';
+		}
+		return isset( $m[2] ) && '' !== $m[2] ? $m[1] . '_' . $m[2] : $m[1];
+	}
+
+	/**
+	 * Print og:locale for the site's locale. Shared by every Open Graph output.
+	 */
+	public static function print_og_locale(): void {
+		/**
+		 * Filters the og:locale value. Return an empty string to leave the tag out.
+		 *
+		 * @param string $og_locale Locale in language_TERRITORY form, e.g. en_US.
+		 * @param string $locale    The WordPress locale it came from.
+		 */
+		$og_locale = (string) apply_filters( 'swps_og_locale', self::og_locale_value( (string) get_locale() ), (string) get_locale() );
+		if ( '' !== $og_locale ) {
+			printf( '<meta property="og:locale" content="%s" />' . "\n", esc_attr( $og_locale ) );
+		}
+	}
+
+	/**
+	 * The article:published_time and article:modified_time tags for two
+	 * ISO 8601 dates. Modified is left out when it is empty or the same
+	 * moment as published.
+	 *
+	 * @param string $published Published date, ISO 8601.
+	 * @param string $modified  Modified date, ISO 8601.
+	 * @return array<string, string> Property name to content.
+	 */
+	public static function article_time_tags( string $published, string $modified ): array {
+		$tags = array();
+		if ( '' === $published || false === strtotime( $published ) ) {
+			return $tags;
+		}
+		$tags['article:published_time'] = $published;
+		if ( '' !== $modified && false !== strtotime( $modified ) && strtotime( $modified ) !== strtotime( $published ) ) {
+			$tags['article:modified_time'] = $modified;
+		}
+		return $tags;
+	}
+
+	/**
+	 * Print the article date tags for a post, in UTC.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	public static function print_article_times( int $post_id ): void {
+		$tags = self::article_time_tags(
+			(string) get_post_time( 'c', true, $post_id ),
+			(string) get_post_modified_time( 'c', true, $post_id )
+		);
+		foreach ( $tags as $property => $content ) {
+			printf( '<meta property="%s" content="%s" />' . "\n", esc_attr( $property ), esc_attr( $content ) );
+		}
+	}
+
+	/**
+	 * An attachment's alt text for og:image:alt and twitter:image:alt.
+	 *
+	 * @param int $attachment_id Attachment ID, 0 when the image is not an attachment.
+	 * @return string Empty when there is no attachment or no alt text.
+	 */
+	public static function image_alt( int $attachment_id ): string {
+		if ( $attachment_id <= 0 ) {
+			return '';
+		}
+		return trim( wp_strip_all_tags( (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) ) );
 	}
 }
