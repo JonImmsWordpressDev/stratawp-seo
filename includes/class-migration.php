@@ -475,6 +475,11 @@ class SWPS_Migration {
 					}
 				}
 			}
+
+			$attachment_pages = self::attachment_pages_value( $titles, 'yoast' );
+			if ( '' !== $attachment_pages ) {
+				$out['swps_attachment_pages'] = $attachment_pages;
+			}
 		} else {
 			$titles = get_option( 'rank-math-options-titles', array() );
 			if ( ! is_array( $titles ) ) {
@@ -514,9 +519,42 @@ class SWPS_Migration {
 					$out[ "swps_noindex_{$m[1]}" ] = 1;
 				}
 			}
+
+			$general          = get_option( 'rank-math-options-general', array() );
+			$attachment_pages = self::attachment_pages_value( is_array( $general ) ? $general : array(), 'rank_math' );
+			if ( '' !== $attachment_pages ) {
+				$out['swps_attachment_pages'] = $attachment_pages;
+			}
 		}
 
 		return $out;
+	}
+
+	/**
+	 * Map the source plugin's attachment redirect setting onto swps_attachment_pages.
+	 *
+	 * Yoast's "disable-attachment" (in wpseo_titles) redirects to the file.
+	 * Rank Math's "attachment_redirect_urls" (in rank-math-options-general)
+	 * redirects to the parent post.
+	 *
+	 * @param array  $options The source plugin's option array.
+	 * @param string $source  'yoast' or 'rank_math'.
+	 * @return string 'file', 'parent' or 'none', or '' when the source has no setting.
+	 */
+	public static function attachment_pages_value( array $options, string $source ): string {
+		if ( 'yoast' === $source ) {
+			if ( ! array_key_exists( 'disable-attachment', $options ) ) {
+				return '';
+			}
+			return $options['disable-attachment'] ? 'file' : 'none';
+		}
+
+		$value = $options['attachment_redirect_urls'] ?? '';
+		if ( 'on' === $value ) {
+			return 'parent';
+		}
+
+		return 'off' === $value ? 'none' : '';
 	}
 
 	/**

@@ -91,6 +91,81 @@ class SWPS_Search_Appearance {
 		// into WordPress core's single robots meta tag instead of printing a
 		// second <meta name="robots"> alongside core's.
 		add_filter( 'wp_robots', array( $this, 'filter_robots' ) );
+
+		// Attachment pages: priority 3, after crawler enforcement (0), the
+		// redirect manager (1) and the term base redirect (2), so a blocked
+		// bot or a redirect the site owner set by hand wins.
+		add_action( 'template_redirect', array( $this, 'redirect_attachment_page' ), 3 );
+	}
+
+	/**
+	 * Sanitize the swps_attachment_pages option.
+	 *
+	 * @param mixed $value Submitted or stored value.
+	 * @return string 'file', 'parent' or 'none'. Anything else is 'file'.
+	 */
+	public static function sanitize_attachment_pages( $value ): string {
+		return in_array( $value, array( 'file', 'parent', 'none' ), true ) ? $value : 'file';
+	}
+
+	/**
+	 * Where one attachment page redirects to in the given mode.
+	 *
+	 * @param WP_Post $attachment Attachment post.
+	 * @param string  $mode       'file', 'parent' or 'none'.
+	 * @return string Target URL, or '' for no redirect.
+	 */
+	public static function attachment_target( WP_Post $attachment, string $mode ): string {
+		if ( 'none' === $mode ) {
+			return '';
+		}
+
+		if ( 'parent' === $mode && $attachment->post_parent > 0 && 'publish' === get_post_status( $attachment->post_parent ) ) {
+			$parent_url = get_permalink( $attachment->post_parent );
+			if ( $parent_url ) {
+				return $parent_url;
+			}
+		}
+
+		$file_url = wp_get_attachment_url( $attachment->ID );
+
+		return $file_url ? $file_url : '';
+	}
+
+	/**
+	 * Redirect target for the current request.
+	 *
+	 * Empty unless the request is an attachment page and core's attachment
+	 * pages are on: when wp_attachment_pages_enabled is 0 or missing, core's
+	 * redirect_canonical() already sends attachment pages to the file.
+	 *
+	 * @return string Target URL, or '' for no redirect.
+	 */
+	public static function attachment_redirect_url(): string {
+		if ( ! is_attachment() || ! get_option( 'wp_attachment_pages_enabled' ) ) {
+			return '';
+		}
+
+		$attachment = get_queried_object();
+		if ( ! $attachment instanceof WP_Post ) {
+			return '';
+		}
+
+		return self::attachment_target( $attachment, self::sanitize_attachment_pages( get_option( 'swps_attachment_pages', 'file' ) ) );
+	}
+
+	/**
+	 * Send attachment pages to the file or the parent post (301).
+	 */
+	public function redirect_attachment_page(): void {
+		$target = self::attachment_redirect_url();
+		if ( '' === $target ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The target is the attachment's own file URL or its parent's permalink, both from WordPress and never from the request; wp_safe_redirect would refuse media offloaded to a CDN host.
+		wp_redirect( $target, 301 );
+		exit;
 	}
 
 	/**
