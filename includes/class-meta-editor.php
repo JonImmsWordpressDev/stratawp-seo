@@ -883,6 +883,7 @@ class SWPS_Meta_Editor {
 		$image = $this->get_social_image( $post_id );
 
 		printf( '<meta name="twitter:card" content="%s" />' . "\n", $image['url'] ? 'summary_large_image' : 'summary' );
+		self::print_twitter_attribution( $post_id );
 		printf( '<meta name="twitter:title" content="%s" />' . "\n", esc_attr( $title ) );
 		if ( '' !== $desc ) {
 			printf( '<meta name="twitter:description" content="%s" />' . "\n", esc_attr( $desc ) );
@@ -970,6 +971,68 @@ class SWPS_Meta_Editor {
 		);
 		foreach ( $tags as $property => $content ) {
 			printf( '<meta property="%s" content="%s" />' . "\n", esc_attr( $property ), esc_attr( $content ) );
+		}
+	}
+
+	/**
+	 * The @handle of the first X (Twitter) profile URL in a list.
+	 *
+	 * Takes twitter.com and x.com profile URLs, with or without www. or
+	 * mobile., and skips links that are not profiles (intents, share links,
+	 * status URLs, search).
+	 *
+	 * @param string[] $urls Profile URLs, e.g. an Organization or Person sameAs list.
+	 * @return string The handle with a leading @, or an empty string.
+	 */
+	public static function x_handle_from_urls( array $urls ): string {
+		$reserved = array( 'i', 'intent', 'share', 'home', 'search', 'hashtag', 'explore', 'settings', 'messages', 'notifications', 'login', 'signup', 'tos', 'privacy' );
+		foreach ( $urls as $url ) {
+			if ( ! preg_match( '~^https?://(?:www\.|mobile\.)?(?:twitter|x)\.com/@?([A-Za-z0-9_]{1,15})/?(?:[?#].*)?$~i', trim( (string) $url ), $m ) ) {
+				continue;
+			}
+			if ( in_array( strtolower( $m[1] ), $reserved, true ) ) {
+				continue;
+			}
+			return '@' . $m[1];
+		}
+		return '';
+	}
+
+	/**
+	 * Print twitter:site from the site's social profiles and, for a post,
+	 * twitter:creator from its author's sameAs URLs. Shared by every
+	 * Twitter Card output.
+	 *
+	 * @param int $post_id Post whose author gets twitter:creator, 0 for none.
+	 */
+	public static function print_twitter_attribution( int $post_id = 0 ): void {
+		$site_urls = explode( "\n", (string) get_option( 'swps_schema_social_profiles', '' ) );
+
+		/**
+		 * Filters the twitter:site handle. Return an empty string to leave the tag out.
+		 *
+		 * @param string $handle @handle from the site's social profiles, or an empty string.
+		 */
+		$site = (string) apply_filters( 'swps_twitter_site', self::x_handle_from_urls( $site_urls ) );
+		if ( '' !== $site ) {
+			printf( '<meta name="twitter:site" content="%s" />' . "\n", esc_attr( $site ) );
+		}
+
+		if ( $post_id <= 0 ) {
+			return;
+		}
+		$author_id = (int) get_post_field( 'post_author', $post_id );
+		$creator   = $author_id > 0 ? self::x_handle_from_urls( SWPS_Author_Profile::get_sameas( $author_id ) ) : '';
+
+		/**
+		 * Filters the twitter:creator handle. Return an empty string to leave the tag out.
+		 *
+		 * @param string $handle  @handle from the post author's sameAs URLs, or an empty string.
+		 * @param int    $post_id Post ID.
+		 */
+		$creator = (string) apply_filters( 'swps_twitter_creator', $creator, $post_id );
+		if ( '' !== $creator ) {
+			printf( '<meta name="twitter:creator" content="%s" />' . "\n", esc_attr( $creator ) );
 		}
 	}
 
