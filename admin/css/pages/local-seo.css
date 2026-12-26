@@ -20,7 +20,8 @@
     width: 200px;
 }
 
-.swps-local-seo-form input[type="time"] {
+.swps-local-seo-form input[type="time"],
+.swps-local-seo-form input[type="date"] {
     padding: 4px 6px;
     font-family: inherit;
 }

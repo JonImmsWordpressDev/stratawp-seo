@@ -245,6 +245,67 @@ $preview = $local->build_schema();
 			</table>
 		</div>
 
+		<!-- Special hours -->
+		<div class="swps-card" style="margin-bottom:16px">
+			<h2 style="margin-top:0"><?php esc_html_e( 'Special hours', 'stratawp-seo' ); ?></h2>
+			<p class="description" style="margin-top:0">
+				<?php esc_html_e( 'Holidays and one-off closures that replace your weekly hours. Leave "To" empty for a single day. Past dates drop out of the schema on their own. Save to get more empty rows.', 'stratawp-seo' ); ?>
+			</p>
+			<table class="widefat striped" style="max-width:680px">
+				<thead>
+					<tr>
+						<th><?php esc_html_e( 'From', 'stratawp-seo' ); ?></th>
+						<th><?php esc_html_e( 'To', 'stratawp-seo' ); ?></th>
+						<th><?php esc_html_e( 'Open', 'stratawp-seo' ); ?></th>
+						<th><?php esc_html_e( 'Close', 'stratawp-seo' ); ?></th>
+						<th><?php esc_html_e( 'Closed', 'stratawp-seo' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php
+				$swps_special_rows = is_array( $d['special_hours'] ) ? array_values( $d['special_hours'] ) : array();
+				$swps_special_rows = array_slice( $swps_special_rows, 0, SWPS_Local_SEO::MAX_SPECIAL_HOURS );
+				$swps_blank_rows   = min( 3, SWPS_Local_SEO::MAX_SPECIAL_HOURS - count( $swps_special_rows ) );
+				for ( $swps_i = 0; $swps_i < $swps_blank_rows; $swps_i++ ) {
+					$swps_special_rows[] = array();
+				}
+				foreach ( $swps_special_rows as $swps_i => $swps_row ) :
+					$swps_name = SWPS_Local_SEO::OPTION_KEY . '[special_hours][' . $swps_i . ']';
+					?>
+					<tr>
+						<td>
+							<input type="date" name="<?php echo esc_attr( $swps_name ); ?>[from]"
+									aria-label="<?php esc_attr_e( 'From', 'stratawp-seo' ); ?>"
+									value="<?php echo esc_attr( $swps_row['from'] ?? '' ); ?>" />
+						</td>
+						<td>
+							<input type="date" name="<?php echo esc_attr( $swps_name ); ?>[to]"
+									aria-label="<?php esc_attr_e( 'To', 'stratawp-seo' ); ?>"
+									value="<?php echo esc_attr( ( $swps_row['to'] ?? '' ) !== ( $swps_row['from'] ?? '' ) ? ( $swps_row['to'] ?? '' ) : '' ); ?>" />
+						</td>
+						<td>
+							<input type="time" name="<?php echo esc_attr( $swps_name ); ?>[open]"
+									aria-label="<?php esc_attr_e( 'Open', 'stratawp-seo' ); ?>"
+									value="<?php echo esc_attr( $swps_row['open'] ?? '' ); ?>" />
+						</td>
+						<td>
+							<input type="time" name="<?php echo esc_attr( $swps_name ); ?>[close]"
+									aria-label="<?php esc_attr_e( 'Close', 'stratawp-seo' ); ?>"
+									value="<?php echo esc_attr( $swps_row['close'] ?? '' ); ?>" />
+						</td>
+						<td>
+							<label>
+								<input type="checkbox" name="<?php echo esc_attr( $swps_name ); ?>[closed]" value="1"
+										<?php checked( ! empty( $swps_row['closed'] ) ); ?> />
+								<?php esc_html_e( 'Closed', 'stratawp-seo' ); ?>
+							</label>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+
 		<!-- Area served -->
 		<div class="swps-card" style="margin-bottom:16px">
 			<h2 style="margin-top:0"><?php esc_html_e( 'Area served', 'stratawp-seo' ); ?></h2>
