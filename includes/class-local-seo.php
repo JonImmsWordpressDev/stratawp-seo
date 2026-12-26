@@ -71,6 +71,11 @@ class SWPS_Local_SEO {
 		'Sunday'    => 'Sun',
 	);
 
+	/**
+	 * Most special-hours rows kept on save.
+	 */
+	public const MAX_SPECIAL_HOURS = 30;
+
 	public function __construct() {
 		add_action( 'admin_menu', array( $this, 'register_menu' ), 20 );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
@@ -132,6 +137,7 @@ class SWPS_Local_SEO {
 			'name'          => '',
 			'phone'         => '',
 			'email'         => '',
+			'special_hours' => array(),
 			'price_range'   => '',
 			'street'        => '',
 			'locality'      => '',
@@ -203,8 +209,8 @@ class SWPS_Local_SEO {
 		foreach ( array_keys( self::DAYS ) as $day ) {
 			$row                    = isset( $hours_in[ $day ] ) && is_array( $hours_in[ $day ] ) ? $hours_in[ $day ] : array();
 			$closed                 = ! empty( $row['closed'] ) ? 1 : 0;
-			$open                   = isset( $row['open'] ) ? $this->normalize_time( $row['open'] ) : '';
-			$close                  = isset( $row['close'] ) ? $this->normalize_time( $row['close'] ) : '';
+			$open                   = isset( $row['open'] ) ? self::normalize_time( (string) $row['open'] ) : '';
+			$close                  = isset( $row['close'] ) ? self::normalize_time( (string) $row['close'] ) : '';
 			$clean['hours'][ $day ] = array(
 				'closed' => $closed,
 				'open'   => $closed ? '' : $open,
@@ -212,10 +218,120 @@ class SWPS_Local_SEO {
 			);
 		}
 
+		$clean['special_hours'] = self::sanitize_special_hours( $input['special_hours'] ?? array() );
+
 		return $clean;
 	}
 
-	private function normalize_time( string $val ): string {
+	/**
+	 * Clean the special (holiday / one-off) hours rows, stored under
+	 * `special_hours` as a list of from / to (Y-m-d), closed, open and close.
+	 *
+	 * A row needs a valid start date. An empty end date means a single day, and
+	 * a reversed range is swapped. An open row needs both times; a row that is
+	 * neither closed nor fully timed is dropped. Rows come back sorted by start
+	 * date, at most MAX_SPECIAL_HOURS of them.
+	 *
+	 * @param mixed $rows Raw rows from the settings form.
+	 * @return array<int, array{from: string, to: string, closed: int, open: string, close: string}>
+	 */
+	public static function sanitize_special_hours( $rows ): array {
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+
+		$clean = array();
+		foreach ( $rows as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$from = self::normalize_date( (string) ( $row['from'] ?? '' ) );
+			if ( '' === $from ) {
+				continue;
+			}
+			$to = self::normalize_date( (string) ( $row['to'] ?? '' ) );
+			if ( '' === $to ) {
+				$to = $from;
+			} elseif ( $to < $from ) {
+				list( $from, $to ) = array( $to, $from );
+			}
+
+			$closed = ! empty( $row['closed'] ) ? 1 : 0;
+			$open   = $closed ? '' : self::normalize_time( (string) ( $row['open'] ?? '' ) );
+			$close  = $closed ? '' : self::normalize_time( (string) ( $row['close'] ?? '' ) );
+			if ( ! $closed && ( '' === $open || '' === $close ) ) {
+				continue;
+			}
+
+			$clean[] = array(
+				'from'   => $from,
+				'to'     => $to,
+				'closed' => $closed,
+				'open'   => $open,
+				'close'  => $close,
+			);
+		}
+
+		usort(
+			$clean,
+			static function ( array $a, array $b ): int {
+				return array( $a['from'], $a['to'] ) <=> array( $b['from'], $b['to'] );
+			}
+		);
+
+		return array_slice( $clean, 0, self::MAX_SPECIAL_HOURS );
+	}
+
+	/**
+	 * Build specialOpeningHoursSpecification entries for the special hours
+	 * that end on or after $today. Closed days use opens and closes of 00:00.
+	 *
+	 * @param mixed  $rows  Stored (sanitized) special hours rows.
+	 * @param string $today Today's date (Y-m-d) in the site timezone.
+	 * @return array<int, array<string, string>>
+	 */
+	public static function special_hours_spec( $rows, string $today ): array {
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+
+		$spec = array();
+		foreach ( self::sanitize_special_hours( $rows ) as $row ) {
+			if ( $row['to'] < $today ) {
+				continue;
+			}
+			$spec[] = array(
+				'@type'        => 'OpeningHoursSpecification',
+				'validFrom'    => $row['from'],
+				'validThrough' => $row['to'],
+				'opens'        => $row['closed'] ? '00:00' : $row['open'],
+				'closes'       => $row['closed'] ? '00:00' : $row['close'],
+			);
+		}
+		return $spec;
+	}
+
+	/**
+	 * A valid Y-m-d calendar date, or '' for anything else.
+	 *
+	 * @param string $val Raw date.
+	 * @return string
+	 */
+	private static function normalize_date( string $val ): string {
+		$val = trim( $val );
+		if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $val, $m ) ) {
+			return '';
+		}
+		return checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ? $val : '';
+	}
+
+	/**
+	 * A 24-hour HH:MM time, or '' for anything else.
+	 *
+	 * @param string $val Raw time.
+	 * @return string
+	 */
+	private static function normalize_time( string $val ): string {
 		$val = trim( $val );
 		if ( '' === $val ) {
 			return '';
@@ -368,6 +484,12 @@ class SWPS_Local_SEO {
 		}
 		if ( ! empty( $opening ) ) {
 			$schema['openingHoursSpecification'] = $opening;
+		}
+
+		// Holiday and one-off hours that have not ended yet override the weekly hours.
+		$special = self::special_hours_spec( $d['special_hours'], (string) wp_date( 'Y-m-d' ) );
+		if ( ! empty( $special ) ) {
+			$schema['specialOpeningHoursSpecification'] = $special;
 		}
 
 		// Area served.
