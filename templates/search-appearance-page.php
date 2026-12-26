@@ -211,6 +211,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 				</td>
 			</tr>
 			<tr>
+				<th scope="row"><label for="swps_attachment_pages"><?php esc_html_e( 'Attachment pages', 'stratawp-seo' ); ?></label></th>
+				<td>
+					<?php $swps_attachment_pages = SWPS_Search_Appearance::sanitize_attachment_pages( get_option( 'swps_attachment_pages', 'file' ) ); ?>
+					<select name="swps_attachment_pages" id="swps_attachment_pages">
+						<option value="file" <?php selected( $swps_attachment_pages, 'file' ); ?>><?php esc_html_e( 'Redirect to the file', 'stratawp-seo' ); ?></option>
+						<option value="parent" <?php selected( $swps_attachment_pages, 'parent' ); ?>><?php esc_html_e( 'Redirect to the parent post', 'stratawp-seo' ); ?></option>
+						<option value="none" <?php selected( $swps_attachment_pages, 'none' ); ?>><?php esc_html_e( 'Leave as is', 'stratawp-seo' ); ?></option>
+					</select>
+					<p class="description"><?php esc_html_e( 'WordPress already redirects attachment pages when they are turned off (the wp_attachment_pages_enabled option is 0), so this setting only matters when they are on.', 'stratawp-seo' ); ?></p>
+				</td>
+			</tr>
+			<tr>
 				<th scope="row"><?php esc_html_e( 'Homepage Meta Description', 'stratawp-seo' ); ?></th>
 				<td>
 					<textarea class="large-text" rows="2"
