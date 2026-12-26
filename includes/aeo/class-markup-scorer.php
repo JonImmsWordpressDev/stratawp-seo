@@ -167,7 +167,7 @@ class SWPS_AEO_Markup_Scorer {
 			if ( '' === $text ) {
 				continue;
 			}
-			if ( str_word_count( $text ) < 150 && '?' !== substr( $text, -1 ) ) {
+			if ( SWPS_Word_Count::count( $text ) < 150 && '?' !== substr( $text, -1 ) ) {
 				++$with_answer;
 			}
 		}

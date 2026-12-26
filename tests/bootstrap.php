@@ -72,3 +72,6 @@ if ( ! class_exists( 'WP_Error' ) ) {
 }
 
 require_once __DIR__ . '/../vendor/autoload.php';
+
+// Shared helper the scorers call; the plugin file loads it in production.
+require_once __DIR__ . '/../includes/class-word-count.php';

@@ -104,7 +104,7 @@ class SWPS_Content_Scorer {
 
 		$text_lower    = mb_strtolower( $plain_text );
 		$keyword_lower = mb_strtolower( $focus_keyword );
-		$word_count    = str_word_count( $plain_text );
+		$word_count    = SWPS_Word_Count::count( $plain_text );
 
 		if ( 0 === $word_count ) {
 			$recs[] = 'Content is empty. Add content to evaluate keyword density.';
@@ -166,7 +166,7 @@ class SWPS_Content_Scorer {
 	 * @return int Score 0-100.
 	 */
 	private function analyze_readability( string $plain_text, array &$recs ): int {
-		$word_count = str_word_count( $plain_text );
+		$word_count = SWPS_Word_Count::count( $plain_text );
 
 		if ( $word_count < 10 ) {
 			$recs[] = 'Content is too short to assess readability.';
@@ -492,7 +492,7 @@ class SWPS_Content_Scorer {
 	 */
 	private function analyze_content_depth( string $plain_text, string $content_html, int $estimated_words, array &$recs ): int {
 		$min_words  = (int) get_option( 'swps_word_count_min', 1200 );
-		$word_count = str_word_count( $plain_text );
+		$word_count = SWPS_Word_Count::count( $plain_text );
 
 		// Use actual word count; fall back to estimated if plain text is empty.
 		if ( 0 === $word_count && $estimated_words > 0 ) {
@@ -763,7 +763,7 @@ class SWPS_Content_Scorer {
 		);
 
 		// Check 8: Content length.
-		$word_count               = str_word_count( $plain_text );
+		$word_count               = SWPS_Word_Count::count( $plain_text );
 		$checks['content_length'] = array(
 			'pass'  => $word_count >= $min_words,
 			'label' => sprintf( __( 'Content length (min %d words)', 'stratawp-seo' ), $min_words ),
@@ -841,12 +841,12 @@ class SWPS_Content_Scorer {
 		// Check 14: Readability (Flesch-Kincaid grade 6-10).
 		$readability_pass = false;
 		$grade_value      = '';
-		if ( str_word_count( $plain_text ) >= 10 ) {
+		if ( SWPS_Word_Count::count( $plain_text ) >= 10 ) {
 			$recs              = array();
 			$readability_score = $this->analyze_readability( $plain_text, $recs );
 			$sentences         = preg_split( '/[.!?]+/', $plain_text, -1, PREG_SPLIT_NO_EMPTY );
 			$sentence_count    = max( count( $sentences ), 1 );
-			$wc                = str_word_count( $plain_text );
+			$wc                = SWPS_Word_Count::count( $plain_text );
 			$syllables         = $this->count_syllables( $plain_text );
 			$grade             = max( 0, ( 0.39 * ( $wc / $sentence_count ) ) + ( 11.8 * ( $syllables / $wc ) ) - 15.59 );
 			$readability_pass  = ( $grade >= 6 && $grade <= 10 );

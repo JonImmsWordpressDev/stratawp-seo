@@ -39,7 +39,7 @@ class SWPS_AEO_Extractability_Scorer {
 			return 0;
 		}
 		$text       = trim( wp_strip_all_tags( $html ) );
-		$word_count = str_word_count( $text );
+		$word_count = SWPS_Word_Count::count( $text );
 		if ( $word_count < 20 ) {
 			return 0;
 		}

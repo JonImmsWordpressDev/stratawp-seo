@@ -157,7 +157,7 @@ class SWPS_AEO_Scorer {
 			'author'          => get_the_author_meta( 'display_name', (int) $post->post_author ),
 			'published_unix'  => (int) strtotime( $post->post_date_gmt ),
 			'modified_unix'   => (int) strtotime( $post->post_modified_gmt ),
-			'word_count'      => str_word_count( wp_strip_all_tags( $post->post_content ) ),
+			'word_count'      => SWPS_Word_Count::count( $post->post_content ),
 			'existing_schema' => $this->detect_existing_schema( $post ),
 			'coverage_cached' => $coverage_score_fresh ?? $this->load_cached_coverage( $post_id, $post->post_content ),
 		);
