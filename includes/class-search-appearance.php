@@ -330,6 +330,7 @@ class SWPS_Search_Appearance {
 		printf( '<meta property="og:site_name" content="%s" />' . "\n", esc_attr( get_bloginfo( 'name' ) ) );
 
 		printf( '<meta name="twitter:card" content="%s" />' . "\n", $image ? 'summary_large_image' : 'summary' );
+		SWPS_Meta_Editor::print_twitter_attribution();
 		printf( '<meta name="twitter:title" content="%s" />' . "\n", esc_attr( $title ) );
 		if ( ! empty( $desc ) ) {
 			printf( '<meta name="twitter:description" content="%s" />' . "\n", esc_attr( wp_strip_all_tags( $desc ) ) );

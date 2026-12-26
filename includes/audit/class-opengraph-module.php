@@ -157,6 +157,7 @@ class SWPS_OpenGraph_Module extends SWPS_Audit_Module {
 
 		// Twitter Card tags.
 		printf( '<meta name="twitter:card" content="summary_large_image" />' . "\n" );
+		SWPS_Meta_Editor::print_twitter_attribution( $post->ID );
 		printf( '<meta name="twitter:title" content="%s" />' . "\n", esc_attr( $title ) );
 		if ( '' !== $description ) {
 			printf( '<meta name="twitter:description" content="%s" />' . "\n", esc_attr( $description ) );
