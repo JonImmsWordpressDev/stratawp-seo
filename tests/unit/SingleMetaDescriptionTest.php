@@ -23,6 +23,7 @@ class SingleMetaDescriptionTest extends TestCase {
 		require_once __DIR__ . '/../../includes/class-hooks.php';
 		require_once __DIR__ . '/../../includes/class-search-appearance.php';
 		require_once __DIR__ . '/../../includes/class-meta-editor.php';
+		require_once __DIR__ . '/../../includes/class-author-profile.php';
 		$GLOBALS['swps_single_meta_desc'] = array(
 			'post'    => (object) array(
 				'ID'            => 7,

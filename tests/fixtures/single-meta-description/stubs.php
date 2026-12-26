@@ -55,6 +55,9 @@ function wp_trim_words( $text, $num_words = 55 ) {
 function get_the_author_meta( $field = '', $user_id = false ) {
 	return 'Jon';
 }
+function get_user_meta( $user_id, $key = '', $single = false ) {
+	return '';
+}
 function get_the_date( $format = '', $post = null ) {
 	return 'December 19, 2026';
 }
