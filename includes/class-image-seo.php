@@ -250,6 +250,11 @@ class SWPS_Image_SEO {
 		);
 	}
 
+	/**
+	 * Alt text from the attachment's own title or file name, without a model.
+	 *
+	 * @param array{filename:string, slug_words:string, parent_title:string, post_title:string} $ctx Attachment context.
+	 */
 	private function generate_alt_heuristic( array $ctx ): string {
 		// Prefer what describes this image (its title, then its filename
 		// words) so images in one post get different alts. The parent post's
@@ -271,7 +276,8 @@ class SWPS_Image_SEO {
 		// Truncate at word boundary to ~120 chars (Google guidance: keep alts short + descriptive).
 		if ( mb_strlen( $base ) > 120 ) {
 			$base = mb_substr( $base, 0, 120 );
-			$base = preg_replace( '/\s+\S*$/', '', $base ) ?: $base;
+			$cut  = preg_replace( '/\s+\S*$/', '', $base );
+			$base = ( is_string( $cut ) && '' !== $cut ) ? $cut : $base;
 		}
 		return $base;
 	}
@@ -315,7 +321,7 @@ class SWPS_Image_SEO {
 			$ctx['filename'],
 			$ctx['slug_words'],
 			'' !== $ctx['post_title'] ? $ctx['post_title'] : '(none)',
-			$ctx['parent_title'] ?: '(none)'
+			'' !== $ctx['parent_title'] ? $ctx['parent_title'] : '(none)'
 		);
 
 		$resp = $plugin->api->chat( $system, $user, 80 );
