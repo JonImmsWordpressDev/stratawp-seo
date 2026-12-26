@@ -23,6 +23,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 class SWPS_Hooks {
 
 	/**
+	 * The posts page ID, or 0 when the homepage shows the latest posts.
+	 *
+	 * WordPress keeps the old page_for_posts value after Settings > Reading
+	 * goes back to "Your latest posts", and only uses it while show_on_front
+	 * is 'page' (WP_Query::parse_query()).
+	 */
+	public static function posts_page_id(): int {
+		if ( 'page' !== get_option( 'show_on_front' ) ) {
+			return 0;
+		}
+		return (int) get_option( 'page_for_posts' );
+	}
+
+	/**
 	 * Apply the system prompt filter.
 	 *
 	 * @param string $prompt  The system prompt text.

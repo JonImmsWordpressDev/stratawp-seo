@@ -2,7 +2,8 @@
 /**
  * swps_meta_description gets ( $description, $post_id ) from Search
  * Appearance too, as it does from the Meta Editor, so a two-argument callback
- * works on every view (#238).
+ * works on every view (#238). A stale page_for_posts is ignored on a
+ * latest-posts homepage (#336).
  *
  * Each test runs in a separate process because the stubs replace WordPress
  * functions that other suite files stub differently.
@@ -62,5 +63,33 @@ class SearchAppearanceMetaDescriptionFilterTest extends TestCase {
 		$GLOBALS['swps_meta_desc_filter']['view'] = 'category';
 
 		$this->assertSame( array( array( 'All the news.', 0 ) ), $this->filter_calls() );
+	}
+
+	/**
+	 * Homepage showing the latest posts, with page 42 left in page_for_posts
+	 * from an earlier "A static page" setting.
+	 */
+	private function stale_posts_page( string $show_on_front ): void {
+		$GLOBALS['swps_meta_desc_filter']['view']    = 'home';
+		$GLOBALS['swps_meta_desc_filter']['options'] = array(
+			'show_on_front'               => $show_on_front,
+			'page_for_posts'              => 42,
+			'swps_desc_template_homepage' => '%%sitename%% homepage description',
+		);
+		$GLOBALS['swps_meta_desc_filter']['meta']    = array(
+			42 => array( '_swps_meta_description' => 'Old Blog page description' ),
+		);
+	}
+
+	public function test_latest_posts_homepage_ignores_stale_posts_page(): void {
+		$this->stale_posts_page( 'posts' );
+
+		$this->assertSame( array( array( 'Example Site homepage description', 0 ) ), $this->filter_calls() );
+	}
+
+	public function test_posts_page_uses_its_own_description(): void {
+		$this->stale_posts_page( 'page' );
+
+		$this->assertSame( array( array( 'Old Blog page description', 0 ) ), $this->filter_calls() );
 	}
 }

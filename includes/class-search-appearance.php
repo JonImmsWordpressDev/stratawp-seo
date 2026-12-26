@@ -803,7 +803,7 @@ class SWPS_Search_Appearance {
 		// Blog-index homepage / posts page: previously returned nothing, so the
 		// most-shared URL on a blog-style site had no meta description at all.
 		if ( is_home() || ( is_front_page() && ! is_singular() ) ) {
-			$posts_page = (int) get_option( 'page_for_posts' );
+			$posts_page = SWPS_Hooks::posts_page_id();
 			if ( $posts_page ) {
 				$meta_desc = get_post_meta( $posts_page, '_swps_meta_description', true );
 				if ( ! empty( $meta_desc ) ) {
