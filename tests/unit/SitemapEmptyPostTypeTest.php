@@ -78,6 +78,22 @@ class SitemapEmptyPostTypeTest extends TestCase {
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
+	public function test_first_page_sitemap_is_dated_no_older_than_its_homepage_entry(): void {
+		$index = $this->render_index(
+			array( 'post' => 3, 'page' => 2, 'product' => 0 ),
+			array( 'post' => '2026-12-01 10:00:00', 'page' => '2026-11-20 09:00:00', 'product' => null )
+		);
+
+		// Issue #320: page-sitemap.xml also lists the homepage, dated by the
+		// site lastmod, so the index must not date that file older than it.
+		$this->assertSame( '2026-12-01T10:00:00+00:00', $index['https://example.com/page-sitemap.xml'] ?? null );
+		$this->assertSame( '2026-12-01T10:00:00+00:00', $index['https://example.com/post-sitemap.xml'] ?? null );
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
 	public function test_empty_post_type_sitemap_is_not_served(): void {
 		$this->render_index( array( 'post' => 3, 'page' => 2, 'product' => 0 ), array() );
 		$obj = ( new ReflectionClass( SWPS_Sitemap_Manager::class ) )->newInstanceWithoutConstructor();

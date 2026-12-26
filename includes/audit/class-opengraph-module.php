@@ -128,9 +128,12 @@ class SWPS_OpenGraph_Module extends SWPS_Audit_Module {
 		$site_name   = get_bloginfo( 'name' );
 		$image       = self::get_og_image( $post );
 		$dimensions  = self::get_og_image_dimensions( $post, $image );
+		$alt         = self::get_og_image_alt( $post, $image );
+		$is_article  = is_singular( 'post' );
 
 		// OG tags. Posts are articles; pages and other singulars are websites.
-		printf( '<meta property="og:type" content="%s" />' . "\n", esc_attr( is_singular( 'post' ) ? 'article' : 'website' ) );
+		SWPS_Meta_Editor::print_og_locale();
+		printf( '<meta property="og:type" content="%s" />' . "\n", esc_attr( $is_article ? 'article' : 'website' ) );
 		printf( '<meta property="og:title" content="%s" />' . "\n", esc_attr( $title ) );
 		if ( '' !== $description ) {
 			printf( '<meta property="og:description" content="%s" />' . "\n", esc_attr( $description ) );
@@ -144,6 +147,12 @@ class SWPS_OpenGraph_Module extends SWPS_Audit_Module {
 				printf( '<meta property="og:image:width" content="%d" />' . "\n", $dimensions['width'] );
 				printf( '<meta property="og:image:height" content="%d" />' . "\n", $dimensions['height'] );
 			}
+			if ( '' !== $alt ) {
+				printf( '<meta property="og:image:alt" content="%s" />' . "\n", esc_attr( $alt ) );
+			}
+		}
+		if ( $is_article ) {
+			SWPS_Meta_Editor::print_article_times( $post->ID );
 		}
 
 		// Twitter Card tags.
@@ -155,6 +164,9 @@ class SWPS_OpenGraph_Module extends SWPS_Audit_Module {
 
 		if ( $image ) {
 			printf( '<meta name="twitter:image" content="%s" />' . "\n", esc_url( $image ) );
+			if ( '' !== $alt ) {
+				printf( '<meta name="twitter:image:alt" content="%s" />' . "\n", esc_attr( $alt ) );
+			}
 		}
 	}
 
@@ -256,6 +268,25 @@ class SWPS_OpenGraph_Module extends SWPS_Audit_Module {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Alt text for the emitted og:image, only when it is the featured image.
+	 *
+	 * @param WP_Post $post  Queried post.
+	 * @param string  $image The URL get_og_image() returned.
+	 */
+	private static function get_og_image_alt( WP_Post $post, string $image ): string {
+		$thumb_id = (int) get_post_thumbnail_id( $post->ID );
+		if ( '' === $image || ! $thumb_id ) {
+			return '';
+		}
+
+		$resolved = SWPS_Social_Image::get( $thumb_id );
+		$src      = null === $resolved ? wp_get_attachment_image_src( $thumb_id, 'large' ) : false;
+		$featured = null !== $resolved ? $resolved['url'] : ( $src ? $src[0] : '' );
+
+		return $featured === $image ? SWPS_Meta_Editor::image_alt( $thumb_id ) : '';
 	}
 
 	/**

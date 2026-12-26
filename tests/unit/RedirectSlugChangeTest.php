@@ -56,4 +56,39 @@ class RedirectSlugChangeTest extends TestCase {
 		$this->assertNull( SWPS_Redirect_Manager::slug_change_paths( '', 'https://example.com/new/' ) );
 		$this->assertNull( SWPS_Redirect_Manager::slug_change_paths( 'https://example.com/old/', '' ) );
 	}
+
+	public function test_descendant_of_a_moved_page_keeps_its_own_path(): void {
+		// "team" moved from /services/ to /about/: its child "jon" moved with it.
+		$this->assertSame(
+			'/services/team/jon/',
+			SWPS_Redirect_Manager::descendant_old_path( '/services/team/', '/about/team/', '/about/team/jon/' )
+		);
+	}
+
+	public function test_descendant_of_a_renamed_parent_two_levels_down(): void {
+		$this->assertSame(
+			'/about/team/jon/',
+			SWPS_Redirect_Manager::descendant_old_path( '/about/', '/about-us/', '/about-us/team/jon/' )
+		);
+	}
+
+	public function test_descendant_without_trailing_slashes(): void {
+		$this->assertSame(
+			'/about/team',
+			SWPS_Redirect_Manager::descendant_old_path( '/about', '/about-us', '/about-us/team' )
+		);
+	}
+
+	public function test_path_that_only_shares_a_prefix_is_not_a_descendant(): void {
+		// /about-usual/ is not under /about-us/.
+		$this->assertNull( SWPS_Redirect_Manager::descendant_old_path( '/about/', '/about-us/', '/about-usual/team/' ) );
+	}
+
+	public function test_the_parent_itself_is_not_a_descendant(): void {
+		$this->assertNull( SWPS_Redirect_Manager::descendant_old_path( '/about/', '/about-us/', '/about-us/' ) );
+	}
+
+	public function test_unchanged_parent_path_needs_no_descendant_redirect(): void {
+		$this->assertNull( SWPS_Redirect_Manager::descendant_old_path( '/about/', '/about/', '/about/team/' ) );
+	}
 }

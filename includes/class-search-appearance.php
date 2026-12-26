@@ -315,6 +315,7 @@ class SWPS_Search_Appearance {
 			);
 		}
 
+		SWPS_Meta_Editor::print_og_locale();
 		printf( '<meta property="og:type" content="website" />' . "\n" );
 		printf( '<meta property="og:title" content="%s" />' . "\n", esc_attr( $title ) );
 		if ( ! empty( $desc ) ) {
