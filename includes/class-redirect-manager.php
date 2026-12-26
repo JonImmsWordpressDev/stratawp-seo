@@ -884,7 +884,7 @@ class SWPS_Redirect_Manager {
 	private function hub_paths(): array {
 		$paths = array( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ) );
 
-		$posts_page = (int) get_option( 'page_for_posts' );
+		$posts_page = SWPS_Hooks::posts_page_id();
 		if ( $posts_page > 0 ) {
 			$permalink = get_permalink( $posts_page );
 			if ( $permalink ) {
