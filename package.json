@@ -33,6 +33,10 @@
     },
     "micromark-extension-math": {
       "katex": "^0.18.2"
+    },
+    "svgo": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
     }
   }
 }
