@@ -62,7 +62,7 @@ if ( ! function_exists( 'get_permalink' ) ) {
 }
 if ( ! function_exists( 'get_post_meta' ) ) {
 	function get_post_meta( $id, $key = '', $single = false ) {
-		return '';
+		return $GLOBALS['swps_test_meta'][ $id ][ $key ] ?? '';
 	}
 }
 if ( ! function_exists( 'get_post_modified_time' ) ) {
@@ -99,14 +99,150 @@ class SitemapHomepageTest extends TestCase {
 	 * Render the first page of the 'page' sitemap and capture its XML.
 	 */
 	private function render_page_sitemap(): string {
+		return $this->render_sitemap( 'page' );
+	}
+
+	/**
+	 * Render the first page of a post type sitemap and capture its XML.
+	 *
+	 * @param string $post_type Post type.
+	 */
+	private function render_sitemap( string $post_type ): string {
 		$ref    = new ReflectionClass( SWPS_Sitemap_Manager::class );
 		$obj    = $ref->newInstanceWithoutConstructor();
 		$method = $ref->getMethod( 'render_post_type_sitemap' );
 		$method->setAccessible( true );
 
 		ob_start();
-		$method->invoke( $obj, 'page', 1 );
+		$method->invoke( $obj, $post_type, 1 );
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Static front page (ID 2) plus a normal page (ID 5).
+	 */
+	private function set_static_front_page(): void {
+		$GLOBALS['swps_test_options']      = array(
+			'show_on_front'               => 'page',
+			'page_on_front'               => 2,
+			'swps_sitemap_exclude_images' => 1,
+		);
+		$GLOBALS['swps_test_posts']        = array(
+			(object) array( 'ID' => 2, 'post_status' => 'publish', 'post_type' => 'page' ),
+			(object) array( 'ID' => 5, 'post_status' => 'publish', 'post_type' => 'page' ),
+		);
+		$GLOBALS['swps_test_post_objects'] = array(
+			2 => $GLOBALS['swps_test_posts'][0],
+			5 => $GLOBALS['swps_test_posts'][1],
+		);
+		$GLOBALS['swps_test_permalinks']   = array(
+			2 => home_url( '/' ),
+			5 => home_url( '/about/' ),
+		);
+	}
+
+	/**
+	 * Issue #353: a noindexed static front page must not be submitted as the
+	 * homepage, nor under its own permalink.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_noindexed_static_front_page_is_not_listed(): void {
+		$this->set_static_front_page();
+		$GLOBALS['swps_test_meta'] = array( 2 => array( '_swps_robots' => 'noindex, follow' ) );
+
+		$xml = $this->render_page_sitemap();
+
+		$this->assertSame( 0, substr_count( $xml, '<loc>' . home_url( '/' ) . '</loc>' ) );
+		$this->assertStringContainsString( '<loc>' . home_url( '/about/' ) . '</loc>', $xml );
+	}
+
+	/**
+	 * Issue #353: a static front page excluded from the sitemap is not listed.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_excluded_static_front_page_is_not_listed(): void {
+		$this->set_static_front_page();
+		$GLOBALS['swps_test_meta'] = array( 2 => array( '_swps_sitemap_exclude' => '1' ) );
+
+		$xml = $this->render_page_sitemap();
+
+		$this->assertSame( 0, substr_count( $xml, '<loc>' . home_url( '/' ) . '</loc>' ) );
+	}
+
+	/**
+	 * Issue #353: with a latest-posts homepage and pages hidden from the
+	 * sitemap, the homepage moves to the first post sitemap, once.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_latest_posts_homepage_moves_to_post_sitemap_when_pages_hidden(): void {
+		$GLOBALS['swps_test_options']      = array(
+			'show_on_front'               => 'posts',
+			'swps_sitemap_exclude_page'   => 1,
+			'swps_sitemap_exclude_images' => 1,
+		);
+		$GLOBALS['swps_test_posts']        = array( (object) array( 'ID' => 7, 'post_status' => 'publish', 'post_type' => 'post' ) );
+		$GLOBALS['swps_test_post_objects'] = array( 7 => $GLOBALS['swps_test_posts'][0] );
+		$GLOBALS['swps_test_permalinks']   = array( 7 => home_url( '/hello/' ) );
+
+		$this->assertSame( '', $this->render_page_sitemap() );
+
+		$xml = $this->render_sitemap( 'post' );
+		$this->assertSame( 1, substr_count( $xml, '<loc>' . home_url( '/' ) . '</loc>' ) );
+		$this->assertStringContainsString( '<loc>' . home_url( '/hello/' ) . '</loc>', $xml );
+	}
+
+	/**
+	 * With pages shown, a latest-posts homepage stays in the page sitemap
+	 * and is not repeated in the post sitemap.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_latest_posts_homepage_is_not_in_post_sitemap_when_pages_shown(): void {
+		$GLOBALS['swps_test_options']      = array(
+			'show_on_front'               => 'posts',
+			'swps_sitemap_exclude_images' => 1,
+		);
+		$GLOBALS['swps_test_posts']        = array( (object) array( 'ID' => 7, 'post_status' => 'publish', 'post_type' => 'post' ) );
+		$GLOBALS['swps_test_post_objects'] = array( 7 => $GLOBALS['swps_test_posts'][0] );
+		$GLOBALS['swps_test_permalinks']   = array( 7 => home_url( '/hello/' ) );
+
+		$this->assertSame( 0, substr_count( $this->render_sitemap( 'post' ), '<loc>' . home_url( '/' ) . '</loc>' ) );
+	}
+
+	/**
+	 * The carrier type for each Reading setup, and its sitemap page count.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_homepage_sitemap_type(): void {
+		$front = (object) array( 'ID' => 2, 'post_status' => 'publish', 'post_type' => 'page' );
+		$GLOBALS['swps_test_permalinks'] = array( 2 => home_url( '/' ) );
+
+		$GLOBALS['swps_test_options'] = array();
+		$this->assertSame( 'page', SWPS_Sitemap_Manager::homepage_sitemap_type( 'page', $front ) );
+		$this->assertSame( 'page', SWPS_Sitemap_Manager::homepage_sitemap_type( 'posts', null ) );
+
+		$GLOBALS['swps_test_options'] = array( 'swps_noindex_page' => 1 );
+		$this->assertSame( '', SWPS_Sitemap_Manager::homepage_sitemap_type( 'page', $front ) );
+		$this->assertSame( 'post', SWPS_Sitemap_Manager::homepage_sitemap_type( 'posts', null ) );
+
+		$GLOBALS['swps_test_options'] = array(
+			'swps_sitemap_exclude_page' => 1,
+			'swps_sitemap_exclude_post' => 1,
+		);
+		$this->assertSame( '', SWPS_Sitemap_Manager::homepage_sitemap_type( 'posts', null ) );
+
+		// The carrier keeps one sitemap page with nothing published.
+		$this->assertSame( 1, SWPS_Sitemap_Manager::post_type_page_count( 'post', 0, 1000, 'post' ) );
+		$this->assertSame( 0, SWPS_Sitemap_Manager::post_type_page_count( 'page', 0, 1000, 'post' ) );
 	}
 
 	/**
