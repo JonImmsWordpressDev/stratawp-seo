@@ -22,6 +22,11 @@ if ( ! function_exists( 'sanitize_text_field' ) ) {
 if ( ! function_exists( 'add_action' ) ) {
 	function add_action( ...$args ) {}
 }
+if ( ! function_exists( 'is_wp_error' ) ) {
+	function is_wp_error( $thing ) {
+		return $thing instanceof WP_Error;
+	}
+}
 if ( ! function_exists( 'get_option' ) ) {
 	function get_option( $option, $default_value = false ) {
 		return $GLOBALS['swps_test_options'][ $option ] ?? $default_value;
@@ -115,11 +120,11 @@ class SWPS_Test_Keyword_Tracker_WPDB {
 
 class KeywordTrackerTest extends TestCase {
 
-	private function tracker( array $queries ): SWPS_Keyword_Tracker {
+	private function tracker( ?array $queries ): SWPS_Keyword_Tracker {
 		$console = new class( $queries ) extends SWPS_Search_Console {
-			private array $queries;
+			private ?array $queries;
 
-			public function __construct( array $queries ) {
+			public function __construct( ?array $queries ) {
 				$this->queries = $queries;
 			}
 
@@ -127,8 +132,15 @@ class KeywordTrackerTest extends TestCase {
 				return true;
 			}
 
-			public function get_search_data( int $days = 90 ): array {
-				return array( 'queries' => $this->queries );
+			public function get_query_rows( int $days, array $wanted, int $row_limit = 25000 ): array|WP_Error {
+				if ( null === $this->queries ) {
+					return new WP_Error( 'gsc_api_error', 'Backend Error' );
+				}
+				$rows = array();
+				foreach ( $this->queries as $row ) {
+					$rows[ mb_strtolower( (string) $row['keys'][0], 'UTF-8' ) ] = $row;
+				}
+				return $rows;
 			}
 		};
 
@@ -206,6 +218,25 @@ class KeywordTrackerTest extends TestCase {
 		$this->assertSame( 'Über uns', $latest['keyword'] );
 		$this->assertSame( 9.0, $latest['position'] );
 		$this->assertSame( 10, $latest['impressions'] );
+	}
+
+	public function test_sync_keeps_earlier_rows_when_search_console_fails(): void {
+		global $wpdb;
+		$earlier      = array(
+			'keyword'     => 'coffee shop',
+			'post_id'     => null,
+			'position'    => 7.0,
+			'clicks'      => 2,
+			'impressions' => 20,
+			'ctr'         => 10.0,
+			'date'        => gmdate( 'Y-m-d' ),
+		);
+		$wpdb->rows[] = $earlier;
+		$tracker      = $this->tracker( null );
+
+		$tracker->sync_from_gsc();
+
+		$this->assertSame( array( $earlier ), $wpdb->rows );
 	}
 
 	public function test_recurrence_maps_monthly_to_the_plugin_schedule(): void {

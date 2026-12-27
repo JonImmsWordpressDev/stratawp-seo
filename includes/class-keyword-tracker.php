@@ -292,23 +292,24 @@ class SWPS_Keyword_Tracker {
 			return;
 		}
 
-		// Pull GSC query data for the last 7 days.
-		$gsc_data    = $this->search_console->get_search_data( 7 );
-		$gsc_queries = array();
+		// Get unique tracked keywords.
+		$keywords = array_unique( array_column( $tracked, 'keyword' ) );
+		$wanted   = array_map(
+			static fn( $keyword ) => mb_strtolower( (string) $keyword, 'UTF-8' ),
+			$keywords
+		);
 
-		foreach ( $gsc_data['queries'] ?? array() as $row ) {
-			$query = mb_strtolower( (string) ( $row['keys'][0] ?? '' ), 'UTF-8' );
-			if ( $query ) {
-				$gsc_queries[ $query ] = $row;
-			}
+		// Pull GSC query data for the last 7 days, past the site's top 100 queries.
+		$gsc_queries = $this->search_console->get_query_rows( 7, array_values( array_unique( $wanted ) ) );
+
+		// Keep earlier rows rather than store "unranked" for every keyword when the API fails.
+		if ( is_wp_error( $gsc_queries ) ) {
+			return;
 		}
 
 		global $wpdb;
 		$table = $wpdb->prefix . self::TABLE;
 		$today = gmdate( 'Y-m-d' );
-
-		// Get unique tracked keywords.
-		$keywords = array_unique( array_column( $tracked, 'keyword' ) );
 
 		foreach ( $keywords as $keyword ) {
 			// Keywords stored before lowercasing was multibyte-aware may keep capitals such as "Ü".
