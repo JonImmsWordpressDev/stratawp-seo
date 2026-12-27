@@ -201,7 +201,7 @@ $preview = $local->build_schema();
 		<div class="swps-card" style="margin-bottom:16px">
 			<h2 style="margin-top:0"><?php esc_html_e( 'Opening hours', 'stratawp-seo' ); ?></h2>
 			<p class="description" style="margin-top:0">
-				<?php esc_html_e( 'Use 24-hour format (e.g. 09:00 / 17:30). Tick "Closed" for days you are not open.', 'stratawp-seo' ); ?>
+				<?php esc_html_e( 'Use 24-hour format (e.g. 09:00 / 17:30). Tick "Closed" for days you are not open, or "Open 24 hours" for days you never close.', 'stratawp-seo' ); ?>
 				<?php esc_html_e( 'Closed for lunch or a split shift? Put the second range in "Open again" / "Close again"; leave them empty otherwise.', 'stratawp-seo' ); ?>
 			</p>
 			<table class="widefat striped" style="max-width:900px">
@@ -212,6 +212,7 @@ $preview = $local->build_schema();
 						<th><?php esc_html_e( 'Close', 'stratawp-seo' ); ?></th>
 						<th><?php esc_html_e( 'Open again', 'stratawp-seo' ); ?></th>
 						<th><?php esc_html_e( 'Close again', 'stratawp-seo' ); ?></th>
+						<th><?php esc_html_e( 'Open 24 hours', 'stratawp-seo' ); ?></th>
 						<th><?php esc_html_e( 'Closed', 'stratawp-seo' ); ?></th>
 					</tr>
 				</thead>
@@ -244,6 +245,13 @@ $preview = $local->build_schema();
 							<input type="time" name="<?php echo esc_attr( $name ); ?>[close2]"
 									aria-label="<?php echo esc_attr( sprintf( /* translators: %s: day name */ __( '%s, close again', 'stratawp-seo' ), $day_key ) ); ?>"
 									value="<?php echo esc_attr( $row['close2'] ?? '' ); ?>" />
+						</td>
+						<td>
+							<label>
+								<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[all_day]" value="1"
+										<?php checked( SWPS_Local_SEO::is_all_day( $row ) ); ?> />
+								<?php esc_html_e( 'Open 24 hours', 'stratawp-seo' ); ?>
+							</label>
 						</td>
 						<td>
 							<label>
