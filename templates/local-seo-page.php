@@ -27,6 +27,8 @@ $preview = $local->build_schema();
 	require SWPS_PLUGIN_DIR . 'templates/partials/page-header.php';
 	?>
 
+	<?php settings_errors( SWPS_Local_SEO::OPTION_KEY ); ?>
+
 	<form method="post" action="options.php" class="swps-local-seo-form">
 		<?php settings_fields( 'swps_local_seo_group' ); ?>
 
@@ -270,7 +272,7 @@ $preview = $local->build_schema();
 		<div class="swps-card" style="margin-bottom:16px">
 			<h2 style="margin-top:0"><?php esc_html_e( 'Special hours', 'stratawp-seo' ); ?></h2>
 			<p class="description" style="margin-top:0">
-				<?php esc_html_e( 'Holidays and one-off closures that replace your weekly hours. Leave "To" empty for a single day. Past dates drop out of the schema on their own. Save to get more empty rows.', 'stratawp-seo' ); ?>
+				<?php esc_html_e( 'Holidays and one-off closures that replace your weekly hours. Leave "To" empty for a single day. Past dates drop out of the schema on their own, and out of this list 30 days after they end. Save to get more empty rows.', 'stratawp-seo' ); ?>
 			</p>
 			<table class="widefat striped" style="max-width:680px">
 				<thead>

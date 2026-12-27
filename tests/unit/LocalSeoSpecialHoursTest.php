@@ -117,6 +117,74 @@ final class LocalSeoSpecialHoursTest extends TestCase {
 		);
 	}
 
+	private static function closed_row( string $from, string $to = '' ): array {
+		return array( 'from' => $from, 'to' => $to, 'closed' => '1' );
+	}
+
+	public function test_an_upcoming_closure_is_kept_when_30_past_rows_exist(): void {
+		$rows = array();
+		for ( $i = 1; $i <= 30; $i++ ) {
+			$rows[] = self::closed_row( sprintf( '2024-01-%02d', $i ) );
+		}
+		$rows[] = self::closed_row( '2026-12-31' );
+
+		$out = SWPS_Local_SEO::sanitize_special_hours( $rows, '2026-12-26' );
+		$this->assertSame( array( '2026-12-31' ), array_column( $out, 'from' ) );
+		$this->assertCount( 1, SWPS_Local_SEO::special_hours_spec( $rows, '2026-12-26' ) );
+		$this->assertSame( 0, SWPS_Local_SEO::special_hours_over_cap( $rows, '2026-12-26' ) );
+	}
+
+	public function test_rows_that_ended_within_30_days_are_kept_older_ones_pruned(): void {
+		$out = SWPS_Local_SEO::sanitize_special_hours(
+			array(
+				self::closed_row( '2026-11-25' ),
+				self::closed_row( '2026-11-26' ),
+				self::closed_row( '2026-11-20', '2026-11-27' ),
+				self::closed_row( '2026-12-25' ),
+				self::closed_row( '2026-12-24', '2026-12-26' ),
+			),
+			'2026-12-26'
+		);
+		$this->assertSame(
+			array( '2026-11-20', '2026-11-26', '2026-12-24', '2026-12-25' ),
+			array_column( $out, 'from' )
+		);
+	}
+
+	public function test_cap_keeps_upcoming_rows_first_then_the_most_recent_past(): void {
+		$rows = array();
+		for ( $i = 1; $i <= 20; $i++ ) {
+			$rows[] = self::closed_row( sprintf( '2026-12-%02d', $i ) );
+		}
+		for ( $i = 1; $i <= 15; $i++ ) {
+			$rows[] = self::closed_row( sprintf( '2027-01-%02d', $i ) );
+		}
+
+		$out = SWPS_Local_SEO::sanitize_special_hours( $rows, '2027-01-01' );
+		$this->assertCount( SWPS_Local_SEO::MAX_SPECIAL_HOURS, $out );
+		$this->assertSame( '2026-12-06', $out[0]['from'] );
+		$this->assertSame( '2027-01-15', $out[ SWPS_Local_SEO::MAX_SPECIAL_HOURS - 1 ]['from'] );
+		$this->assertSame( 0, SWPS_Local_SEO::special_hours_over_cap( $rows, '2027-01-01' ) );
+	}
+
+	public function test_more_upcoming_rows_than_the_cap_keeps_the_soonest_and_counts_the_rest(): void {
+		$rows = array( self::closed_row( '2026-12-20' ) );
+		for ( $i = 33; $i >= 1; $i-- ) {
+			$rows[] = self::closed_row( gmdate( 'Y-m-d', (int) strtotime( '2027-01-01 +' . $i . ' days' ) ) );
+		}
+
+		$out = SWPS_Local_SEO::sanitize_special_hours( $rows, '2027-01-01' );
+		$this->assertCount( SWPS_Local_SEO::MAX_SPECIAL_HOURS, $out );
+		$this->assertSame( '2027-01-02', $out[0]['from'] );
+		$this->assertSame( '2027-01-31', $out[ SWPS_Local_SEO::MAX_SPECIAL_HOURS - 1 ]['from'] );
+		$this->assertSame( 3, SWPS_Local_SEO::special_hours_over_cap( $rows, '2027-01-01' ) );
+	}
+
+	public function test_an_invalid_today_keeps_the_old_cap(): void {
+		$rows = array( self::closed_row( '2020-01-01' ), self::closed_row( '2027-01-01' ) );
+		$this->assertCount( 2, SWPS_Local_SEO::sanitize_special_hours( $rows, 'soon' ) );
+	}
+
 	public function test_spec_is_empty_without_rows(): void {
 		$this->assertSame( array(), SWPS_Local_SEO::special_hours_spec( array(), '2026-12-26' ) );
 		$this->assertSame( array(), SWPS_Local_SEO::special_hours_spec( null, '2026-12-26' ) );
