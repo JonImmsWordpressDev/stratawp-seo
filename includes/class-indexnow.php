@@ -69,11 +69,13 @@ class SWPS_IndexNow {
 
 		// Lifecycle triggers.
 		add_action( 'transition_post_status', array( $this, 'on_transition_post_status' ), 10, 3 );
+		add_action( 'wp_after_insert_post', array( $this, 'on_after_insert_post' ), 10, 2 );
 		add_action( 'before_delete_post', array( $this, 'on_delete_post' ) );
 		add_action( 'wp_trash_post', array( $this, 'on_delete_post' ) );
 		add_action( 'created_term', array( $this, 'on_term_change' ), 10, 3 );
 		add_action( 'edit_terms', array( $this, 'on_pre_edit_term' ), 10, 2 );
 		add_action( 'edited_term', array( $this, 'on_term_change' ), 10, 3 );
+		add_action( 'saved_term', array( $this, 'on_term_saved' ), 10, 3 );
 		add_action( 'pre_delete_term', array( $this, 'on_pre_delete_term' ), 10, 2 );
 		add_action( 'delete_term', array( $this, 'on_term_deleted' ) );
 	}
@@ -440,6 +442,26 @@ class SWPS_IndexNow {
 		}
 	}
 
+	/**
+	 * Check a published post again once its meta is saved. transition_post_status
+	 * fires before save_post and the REST meta write, so a post whose noindex,
+	 * sitemap exclusion or cross-URL canonical was just removed still looked
+	 * ineligible there. A post already queued in this save is skipped by the
+	 * no-op resave guard in maybe_enqueue_post().
+	 *
+	 * @param int            $post_id Post ID.
+	 * @param WP_Post|object $post    Post object.
+	 */
+	public function on_after_insert_post( $post_id, $post ): void {
+		if ( ! is_object( $post ) || empty( $post->ID ) || 'publish' !== ( $post->post_status ?? '' ) ) {
+			return;
+		}
+		if ( function_exists( 'wp_is_post_revision' ) && wp_is_post_revision( $post->ID ) ) {
+			return;
+		}
+		$this->maybe_enqueue_post( $post );
+	}
+
 	/** Fired on trash/delete: submit the last known public URL so engines recrawl (404/410). */
 	public function on_delete_post( int $post_id ): void {
 		$this->enqueue_removal( $post_id );
@@ -459,6 +481,22 @@ class SWPS_IndexNow {
 			if ( $old !== $url ) {
 				self::enqueue_url( $old );
 			}
+		}
+	}
+
+	/**
+	 * Check a term again once Taxonomy Meta has saved it (edited_{$taxonomy}
+	 * runs after edited_term), so removing its noindex submits the link.
+	 * enqueue_url() drops a link already queued.
+	 *
+	 * @param int    $term_id  Term ID.
+	 * @param int    $tt_id    Term taxonomy ID.
+	 * @param string $taxonomy Taxonomy name.
+	 */
+	public function on_term_saved( int $term_id, int $tt_id, string $taxonomy ): void {
+		$url = $this->eligible_term_url( $term_id, $taxonomy );
+		if ( '' !== $url ) {
+			self::enqueue_url( $url );
 		}
 	}
 
