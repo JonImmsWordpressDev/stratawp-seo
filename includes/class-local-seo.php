@@ -214,6 +214,20 @@ class SWPS_Local_SEO {
 		// Hours — keyed by canonical day name.
 		$clean['hours'] = self::sanitize_hours( $input['hours'] ?? array() );
 
+		$half_filled = self::half_filled_days( $input['hours'] ?? array() );
+		if ( ! empty( $half_filled ) ) {
+			add_settings_error(
+				self::OPTION_KEY,
+				'swps_half_filled_hours',
+				sprintf(
+					/* translators: %s: comma-separated day names */
+					__( 'Hours for %s have an opening time without a closing time, or the other way round. Those hours are left out of the schema, so search engines may show the day as closed. Add the missing time, or tick Closed.', 'stratawp-seo' ),
+					implode( ', ', $half_filled )
+				),
+				'warning'
+			);
+		}
+
 		$today                  = (string) wp_date( 'Y-m-d' );
 		$clean['special_hours'] = self::sanitize_special_hours( $input['special_hours'] ?? array(), $today );
 		$over_cap               = self::special_hours_over_cap( $input['special_hours'] ?? array(), $today );
@@ -339,6 +353,38 @@ class SWPS_Local_SEO {
 			);
 		}
 		return $hours;
+	}
+
+	/**
+	 * The days, in day order, where a range has an opening time without a
+	 * closing time or the other way round. The schema leaves such a range out,
+	 * so a day with nothing else is published as closed. Closed and "Open 24
+	 * hours" days are not listed.
+	 *
+	 * Reads the raw form input, because sanitize_hours() drops a half-filled
+	 * second range.
+	 *
+	 * @param mixed $hours_in Raw hours from the settings form.
+	 * @return array<int, string> Canonical day names.
+	 */
+	public static function half_filled_days( $hours_in ): array {
+		$hours_in = is_array( $hours_in ) ? $hours_in : array();
+		$days     = array();
+		foreach ( array_keys( self::DAYS ) as $day ) {
+			$row = isset( $hours_in[ $day ] ) && is_array( $hours_in[ $day ] ) ? $hours_in[ $day ] : array();
+			if ( ! empty( $row['closed'] ) || ! empty( $row['all_day'] ) ) {
+				continue;
+			}
+			foreach ( array( array( 'open', 'close' ), array( 'open2', 'close2' ) ) as $keys ) {
+				$open  = isset( $row[ $keys[0] ] ) ? self::normalize_time( (string) $row[ $keys[0] ] ) : '';
+				$close = isset( $row[ $keys[1] ] ) ? self::normalize_close_time( (string) $row[ $keys[1] ] ) : '';
+				if ( ( '' === $open ) !== ( '' === $close ) ) {
+					$days[] = $day;
+					break;
+				}
+			}
+		}
+		return $days;
 	}
 
 	/**
