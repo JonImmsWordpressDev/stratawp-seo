@@ -54,6 +54,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class SWPS_Schema {
 
 	/**
+	 * `@id` references to this page's VideoObject nodes.
+	 *
+	 * @var array<int,array{@id:string}>
+	 */
+	private array $video_refs = array();
+
+	/**
 	 * Detects whether the main schema module (legacy set + graph) is deferred
 	 * to another SEO plugin.
 	 *
@@ -115,6 +122,14 @@ class SWPS_Schema {
 			$this->add_local_business_node( $graph );
 		}
 
+		// Videos embedded in a singular, referenced as `video` from the Article
+		// node on posts and from the WebPage node elsewhere.
+		$video_nodes      = is_singular() ? $this->video_nodes() : array();
+		$this->video_refs = array_map(
+			static fn( array $node ): array => array( '@id' => $node['@id'] ),
+			$video_nodes
+		);
+
 		// WebPage node on every non-front-page so Article.mainEntityOfPage resolves.
 		if ( ! is_front_page() ) {
 			$this->add_webpage_node( $graph );
@@ -122,6 +137,10 @@ class SWPS_Schema {
 
 		if ( is_singular( 'post' ) ) {
 			$this->add_article_node( $graph );
+		}
+
+		foreach ( $video_nodes as $video_node ) {
+			$graph->add_node( $video_node );
 		}
 
 		// JSON-LD breadcrumbs — Google's preferred breadcrumb format. Previously
@@ -425,6 +444,11 @@ class SWPS_Schema {
 			'name'  => '' !== $page_title ? $page_title : self::plain_text( get_bloginfo( 'name' ) ),
 		);
 
+		// On posts the Article node carries the videos instead.
+		if ( ! empty( $this->video_refs ) && is_singular() && ! is_singular( 'post' ) ) {
+			$node['video'] = $this->video_refs;
+		}
+
 		$graph->add_node( $node );
 	}
 
@@ -571,6 +595,10 @@ class SWPS_Schema {
 			}
 		}
 
+		if ( ! empty( $this->video_refs ) ) {
+			$node['video'] = $this->video_refs;
+		}
+
 		$thumb_id = get_post_thumbnail_id( $post );
 		if ( $thumb_id ) {
 			$img_data = wp_get_attachment_image_src( $thumb_id, 'full' );
@@ -611,6 +639,97 @@ class SWPS_Schema {
 		}
 
 		$graph->add_node( $node );
+	}
+
+	/**
+	 * VideoObject nodes for the YouTube and Vimeo videos embedded in the
+	 * current singular (see SWPS_Video_Schema::find_videos()).
+	 *
+	 * None for a password-protected or noindexed page. A Vimeo video gets a
+	 * node only when the post has a featured image to use as its thumbnail,
+	 * because Google requires one and Vimeo's needs an API request.
+	 *
+	 * @return array[] Nodes, each with an @id.
+	 */
+	private function video_nodes(): array {
+		$post = get_post();
+		if ( ! $post || SWPS_Hooks::is_protected( $post ) ) {
+			return array();
+		}
+
+		$robots = apply_filters( 'wp_robots', array() );
+		if ( is_array( $robots ) && ! empty( $robots['noindex'] ) ) {
+			return array();
+		}
+
+		$videos = SWPS_Video_Schema::find_videos( parse_blocks( (string) $post->post_content ) );
+		if ( empty( $videos ) ) {
+			return array();
+		}
+
+		$permalink   = (string) get_permalink( $post );
+		$title       = self::plain_text( get_the_title( $post ) );
+		$description = $this->video_description( $post->ID );
+		$featured    = (string) get_the_post_thumbnail_url( $post, 'full' );
+
+		$nodes = array();
+		foreach ( $videos as $video ) {
+			$thumbnail = SWPS_Video_Schema::thumbnail_url( $video );
+			if ( '' === $thumbnail ) {
+				$thumbnail = $featured;
+			}
+			if ( '' === $thumbnail ) {
+				continue;
+			}
+
+			$caption = $video['caption'];
+			$nodes[] = array(
+				'@type'        => 'VideoObject',
+				'@id'          => trailingslashit( $permalink ) . '#video-' . ( count( $nodes ) + 1 ),
+				'name'         => '' !== $caption ? $caption : $title,
+				'description'  => '' !== $caption ? $caption : ( '' !== $description ? $description : $title ),
+				'thumbnailUrl' => $thumbnail,
+				'uploadDate'   => get_the_date( 'c', $post ),
+				'embedUrl'     => SWPS_Video_Schema::embed_url( $video ),
+			);
+		}
+
+		/**
+		 * Filter the VideoObject nodes for a page's embedded videos.
+		 *
+		 * Return an empty array to print none. Each node needs an @type and an
+		 * @id; nodes without them are dropped.
+		 *
+		 * @param array[] $nodes   VideoObject nodes, in page order.
+		 * @param int     $post_id Post ID.
+		 */
+		$nodes = apply_filters( 'swps_video_schema', $nodes, $post->ID );
+		if ( ! is_array( $nodes ) ) {
+			return array();
+		}
+
+		return array_values(
+			array_filter(
+				$nodes,
+				static fn( $node ): bool => is_array( $node ) && ! empty( $node['@type'] ) && ! empty( $node['@id'] ) && is_string( $node['@id'] )
+			)
+		);
+	}
+
+	/**
+	 * The post's meta description as printed in the head: the stored SEO
+	 * description, else the post type's description template, through the
+	 * swps_meta_description filter.
+	 *
+	 * @param int $post_id Post ID.
+	 */
+	private function video_description( int $post_id ): string {
+		$desc = SWPS_Meta_Editor::resolve_vars( (string) get_post_meta( $post_id, '_swps_meta_description', true ) );
+		if ( '' === trim( $desc ) ) {
+			$template = (string) get_option( 'swps_desc_template_' . get_post_type( $post_id ), '%%excerpt%%' );
+			$desc     = SWPS_Search_Appearance::resolve_variables( $template );
+		}
+		return self::plain_text( SWPS_Hooks::filter_meta_description( (string) $desc, $post_id ) );
 	}
 
 	/**

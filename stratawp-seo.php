@@ -118,6 +118,7 @@ require_once SWPS_PLUGIN_DIR . 'includes/audit/class-schema-audit-module.php';
 // Schema structured data.
 require_once SWPS_PLUGIN_DIR . 'includes/class-schema-validator.php';
 require_once SWPS_PLUGIN_DIR . 'includes/class-schema-graph.php';
+require_once SWPS_PLUGIN_DIR . 'includes/class-video-schema.php';
 require_once SWPS_PLUGIN_DIR . 'includes/class-author-profile.php';
 require_once SWPS_PLUGIN_DIR . 'includes/class-schema.php';
 
