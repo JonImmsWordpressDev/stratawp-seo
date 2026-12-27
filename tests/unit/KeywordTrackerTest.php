@@ -19,6 +19,42 @@ if ( ! function_exists( 'sanitize_text_field' ) ) {
 	}
 }
 
+if ( ! function_exists( 'add_action' ) ) {
+	function add_action( ...$args ) {}
+}
+if ( ! function_exists( 'get_option' ) ) {
+	function get_option( $option, $default_value = false ) {
+		return $GLOBALS['swps_test_options'][ $option ] ?? $default_value;
+	}
+}
+if ( ! function_exists( 'wp_get_scheduled_event' ) ) {
+	function wp_get_scheduled_event( $hook, $args = array(), $timestamp = null ) {
+		return $GLOBALS['swps_test_cron'][ $hook ] ?? false;
+	}
+}
+if ( ! function_exists( 'wp_next_scheduled' ) ) {
+	function wp_next_scheduled( $hook, $args = array() ) {
+		return isset( $GLOBALS['swps_test_cron'][ $hook ] ) ? $GLOBALS['swps_test_cron'][ $hook ]->timestamp : false;
+	}
+}
+if ( ! function_exists( 'wp_unschedule_event' ) ) {
+	function wp_unschedule_event( $timestamp, $hook, $args = array() ) {
+		unset( $GLOBALS['swps_test_cron'][ $hook ] );
+		return true;
+	}
+}
+if ( ! function_exists( 'wp_schedule_event' ) ) {
+	function wp_schedule_event( $timestamp, $recurrence, $hook, $args = array() ) {
+		$GLOBALS['swps_test_scheduled'][]   = $recurrence;
+		$GLOBALS['swps_test_cron'][ $hook ] = (object) array(
+			'hook'      => $hook,
+			'timestamp' => $timestamp,
+			'schedule'  => $recurrence,
+		);
+		return true;
+	}
+}
+
 /**
  * In-memory stand-in for the keyword tracking table.
  */
@@ -170,5 +206,56 @@ class KeywordTrackerTest extends TestCase {
 		$this->assertSame( 'Über uns', $latest['keyword'] );
 		$this->assertSame( 9.0, $latest['position'] );
 		$this->assertSame( 10, $latest['impressions'] );
+	}
+
+	public function test_recurrence_maps_monthly_to_the_plugin_schedule(): void {
+		$this->assertSame( 'daily', SWPS_Keyword_Tracker::recurrence( 'daily' ) );
+		$this->assertSame( 'weekly', SWPS_Keyword_Tracker::recurrence( 'weekly' ) );
+		$this->assertSame( 'swps_monthly', SWPS_Keyword_Tracker::recurrence( 'monthly' ) );
+		$this->assertSame( 'weekly', SWPS_Keyword_Tracker::recurrence( 'fortnightly' ) );
+		$this->assertSame( 'weekly', SWPS_Keyword_Tracker::recurrence( '' ) );
+	}
+
+	public function test_maybe_schedule_cron_schedules_a_missing_sync_at_the_saved_frequency(): void {
+		$this->use_cron( 'monthly', null );
+
+		SWPS_Keyword_Tracker::maybe_schedule_cron();
+
+		$this->assertSame( array( 'swps_monthly' ), $GLOBALS['swps_test_scheduled'] );
+	}
+
+	public function test_maybe_schedule_cron_moves_a_sync_left_on_an_older_frequency(): void {
+		$this->use_cron( 'daily', 'weekly' );
+
+		SWPS_Keyword_Tracker::maybe_schedule_cron();
+
+		$this->assertSame( array( 'daily' ), $GLOBALS['swps_test_scheduled'] );
+	}
+
+	public function test_maybe_schedule_cron_leaves_a_matching_sync_alone(): void {
+		$this->use_cron( 'monthly', 'swps_monthly' );
+
+		SWPS_Keyword_Tracker::maybe_schedule_cron();
+
+		$this->assertSame( array(), $GLOBALS['swps_test_scheduled'] );
+	}
+
+	/**
+	 * Save a frequency and the sync event's current schedule (null: none).
+	 *
+	 * @param string      $frequency Keyword Sync Frequency setting.
+	 * @param string|null $schedule  Recurrence of the existing event.
+	 */
+	private function use_cron( string $frequency, ?string $schedule ): void {
+		$GLOBALS['swps_test_options'][ SWPS_Keyword_Tracker::OPTION_FREQUENCY ] = $frequency;
+		$GLOBALS['swps_test_scheduled'] = array();
+		$GLOBALS['swps_test_cron']      = array();
+		if ( null !== $schedule ) {
+			$GLOBALS['swps_test_cron']['swps_keyword_sync'] = (object) array(
+				'hook'      => 'swps_keyword_sync',
+				'timestamp' => time() + 3600,
+				'schedule'  => $schedule,
+			);
+		}
 	}
 }
