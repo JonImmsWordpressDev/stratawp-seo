@@ -27,8 +27,10 @@ class SWPS_Video_Schema {
 	 * Identify a YouTube or Vimeo video from a URL.
 	 *
 	 * Accepts youtube.com watch, shorts, live and embed URLs, youtu.be and
-	 * youtube-nocookie.com, vimeo.com/<id> (with channel, group or album paths,
-	 * and the hash of an unlisted video) and player.vimeo.com/video/<id>.
+	 * youtube-nocookie.com, vimeo.com/<id> (with channel, group, showcase or
+	 * album paths, and the hash of an unlisted video) and
+	 * player.vimeo.com/video/<id>. Showcase and album pages without a video,
+	 * and live events, are not videos.
 	 *
 	 * @param string $url Video URL.
 	 * @return array{provider:string,id:string,hash:string}|null Null when the URL is not a video.
@@ -80,6 +82,25 @@ class SWPS_Video_Schema {
 
 		if ( 'vimeo.com' === $host ) {
 			$segments = array_values( array_filter( explode( '/', $path ), static fn( string $segment ): bool => '' !== $segment ) );
+
+			// Showcase and album links carry their own number before the video's.
+			foreach ( $segments as $i => $segment ) {
+				$next = $segments[ $i + 1 ] ?? '';
+				if ( in_array( strtolower( $segment ), array( 'video', 'videos' ), true ) && ctype_digit( $next ) ) {
+					$after = $segments[ $i + 2 ] ?? '';
+					return array(
+						'provider' => 'vimeo',
+						'id'       => $next,
+						'hash'     => preg_match( '/^[A-Za-z0-9]{6,}$/', $after ) && ! ctype_digit( $after ) ? $after : '',
+					);
+				}
+			}
+
+			// A showcase or album page lists videos, and an event plays from its own player.
+			if ( in_array( strtolower( $segments[0] ?? '' ), array( 'showcase', 'album', 'event' ), true ) ) {
+				return null;
+			}
+
 			foreach ( $segments as $i => $segment ) {
 				if ( ! ctype_digit( $segment ) ) {
 					continue;
