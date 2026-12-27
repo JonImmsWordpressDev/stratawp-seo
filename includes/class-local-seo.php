@@ -218,6 +218,11 @@ class SWPS_Local_SEO {
 	 * `close2` (split hours, e.g. a lunch break). The second range is kept only
 	 * when both of its times are set. "Closed" clears every time.
 	 *
+	 * A day open around the clock is stored as 00:00 to 23:59, the time Google
+	 * reads as open all day (00:00 to 00:00 means closed all day): from the
+	 * "Open 24 hours" box (`all_day`), or from 00:00 to 00:00 or 00:00 to
+	 * 24:00. A close of 24:00 in any range is stored as 23:59.
+	 *
 	 * @param mixed $hours_in Raw hours from the settings form.
 	 * @return array<string, array{closed: int, open: string, close: string, open2: string, close2: string}>
 	 */
@@ -228,9 +233,15 @@ class SWPS_Local_SEO {
 			$row    = isset( $hours_in[ $day ] ) && is_array( $hours_in[ $day ] ) ? $hours_in[ $day ] : array();
 			$closed = ! empty( $row['closed'] ) ? 1 : 0;
 			$open   = isset( $row['open'] ) ? self::normalize_time( (string) $row['open'] ) : '';
-			$close  = isset( $row['close'] ) ? self::normalize_time( (string) $row['close'] ) : '';
+			$close  = isset( $row['close'] ) ? self::normalize_close_time( (string) $row['close'] ) : '';
 			$open2  = isset( $row['open2'] ) ? self::normalize_time( (string) $row['open2'] ) : '';
-			$close2 = isset( $row['close2'] ) ? self::normalize_time( (string) $row['close2'] ) : '';
+			$close2 = isset( $row['close2'] ) ? self::normalize_close_time( (string) $row['close2'] ) : '';
+			if ( ! empty( $row['all_day'] ) || ( '00:00' === $open && in_array( $close, array( '00:00', '23:59' ), true ) ) ) {
+				$open   = '00:00';
+				$close  = '23:59';
+				$open2  = '';
+				$close2 = '';
+			}
 			if ( $closed || '' === $open2 || '' === $close2 ) {
 				$open2  = '';
 				$close2 = '';
@@ -248,7 +259,9 @@ class SWPS_Local_SEO {
 
 	/**
 	 * Build the openingHoursSpecification list from stored weekly hours: one
-	 * entry per complete range, in day order, the earlier range first.
+	 * entry per complete range, in day order, the earlier range first. A day
+	 * stored as 00:00 to 00:00 (saved before all-day hours were handled) is
+	 * printed as open all day, 00:00 to 23:59.
 	 *
 	 * @param mixed $hours Stored hours keyed by canonical day name.
 	 * @return array<int, array<string, string>>
@@ -259,6 +272,15 @@ class SWPS_Local_SEO {
 		foreach ( array_keys( self::DAYS ) as $day ) {
 			$row = $hours[ $day ] ?? array();
 			if ( ! is_array( $row ) || empty( $row ) || ! empty( $row['closed'] ) ) {
+				continue;
+			}
+			if ( '00:00' === ( $row['open'] ?? '' ) && '00:00' === ( $row['close'] ?? '' ) ) {
+				$opening[] = array(
+					'@type'     => 'OpeningHoursSpecification',
+					'dayOfWeek' => 'https://schema.org/' . $day,
+					'opens'     => '00:00',
+					'closes'    => '23:59',
+				);
 				continue;
 			}
 			$ranges = array();
@@ -285,6 +307,21 @@ class SWPS_Local_SEO {
 			}
 		}
 		return $opening;
+	}
+
+	/**
+	 * Whether a stored weekly hours row is open all day (00:00 to 23:59 and
+	 * not closed). The settings page ticks "Open 24 hours" for such a day.
+	 *
+	 * @param mixed $row Stored hours for one day.
+	 * @return bool
+	 */
+	public static function is_all_day( $row ): bool {
+		return is_array( $row )
+			&& empty( $row['closed'] )
+			&& '00:00' === ( $row['open'] ?? '' )
+			&& '23:59' === ( $row['close'] ?? '' )
+			&& '' === ( $row['open2'] ?? '' );
 	}
 
 	/**
@@ -404,6 +441,17 @@ class SWPS_Local_SEO {
 			return sprintf( '%02d:%02d', (int) $m[1], (int) $m[2] );
 		}
 		return '';
+	}
+
+	/**
+	 * A closing time: as normalize_time(), plus 24:00 (end of the day), which
+	 * is stored as 23:59.
+	 *
+	 * @param string $val Raw time.
+	 * @return string
+	 */
+	private static function normalize_close_time( string $val ): string {
+		return '24:00' === trim( $val ) ? '23:59' : self::normalize_time( $val );
 	}
 
 	// ---------- Schema ----------
