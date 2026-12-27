@@ -14,11 +14,20 @@ class SWPS_Keyword_Tracker {
 	private const TABLE     = 'swps_keyword_tracking';
 	private const CRON_HOOK = 'swps_keyword_sync';
 
+	public const OPTION_FREQUENCY = 'swps_keyword_tracking_frequency';
+
 	private SWPS_Search_Console $search_console;
 
 	public function __construct( SWPS_Search_Console $search_console ) {
 		$this->search_console = $search_console;
 		add_action( self::CRON_HOOK, array( $this, 'sync_from_gsc' ) );
+
+		// Reschedule when the Keyword Sync Frequency setting changes.
+		add_action( 'update_option_' . self::OPTION_FREQUENCY, array( __CLASS__, 'reschedule_cron' ), 10, 0 );
+		add_action( 'add_option_' . self::OPTION_FREQUENCY, array( __CLASS__, 'reschedule_cron' ), 10, 0 );
+
+		// Repair a missing event, or one left on an older frequency.
+		add_action( 'init', array( __CLASS__, 'maybe_schedule_cron' ) );
 	}
 
 	/**
@@ -53,8 +62,36 @@ class SWPS_Keyword_Tracker {
 	 */
 	public static function schedule_cron(): void {
 		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
-			$frequency = get_option( 'swps_keyword_tracking_frequency', 'weekly' );
-			wp_schedule_event( time(), $frequency, self::CRON_HOOK );
+			wp_schedule_event( time(), self::recurrence(), self::CRON_HOOK );
+		}
+	}
+
+	/**
+	 * WP-Cron recurrence for the Keyword Sync Frequency setting.
+	 *
+	 * WordPress has no "monthly" recurrence; SWPS_Cron registers swps_monthly.
+	 *
+	 * @param string|null $frequency Setting value; null reads the saved option.
+	 */
+	public static function recurrence( ?string $frequency = null ): string {
+		$frequency ??= (string) get_option( self::OPTION_FREQUENCY, 'weekly' );
+		$map         = array(
+			'daily'   => 'daily',
+			'weekly'  => 'weekly',
+			'monthly' => 'swps_monthly',
+		);
+		return $map[ $frequency ] ?? 'weekly';
+	}
+
+	/**
+	 * Schedule the sync when it is missing or runs at a different frequency than the setting.
+	 */
+	public static function maybe_schedule_cron(): void {
+		$event = wp_get_scheduled_event( self::CRON_HOOK );
+		if ( ! $event ) {
+			self::schedule_cron();
+		} elseif ( self::recurrence() !== $event->schedule ) {
+			self::reschedule_cron();
 		}
 	}
 
