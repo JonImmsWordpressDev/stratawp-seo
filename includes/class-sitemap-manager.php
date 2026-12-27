@@ -78,14 +78,15 @@ class SWPS_Sitemap_Manager {
 	/**
 	 * Number of sitemap pages for a post type. A post type with nothing
 	 * published has none (it is left out of the index and its sitemap is a
-	 * 404), except `page`, whose first sitemap also lists the homepage.
+	 * 404), except the one whose first sitemap also lists the homepage.
 	 *
-	 * @param string $post_type Post type.
-	 * @param int    $count     Published items.
-	 * @param int    $per_page  URLs per sitemap.
+	 * @param string $post_type     Post type.
+	 * @param int    $count         Published items.
+	 * @param int    $per_page      URLs per sitemap.
+	 * @param string $homepage_type Post type that lists the homepage (see homepage_sitemap_type()).
 	 */
-	public static function post_type_page_count( string $post_type, int $count, int $per_page ): int {
-		if ( $count < 1 && 'page' !== $post_type ) {
+	public static function post_type_page_count( string $post_type, int $count, int $per_page, string $homepage_type = 'page' ): int {
+		if ( $count < 1 && $homepage_type !== $post_type ) {
 			return 0;
 		}
 		return self::page_count( $count, $per_page );
@@ -110,6 +111,40 @@ class SWPS_Sitemap_Manager {
 		return 'attachment' === $post_type
 			|| (bool) get_option( "swps_sitemap_exclude_{$post_type}", 0 )
 			|| (bool) get_option( "swps_noindex_{$post_type}", 0 );
+	}
+
+	/**
+	 * The post type whose first sitemap lists the homepage, or '' when the
+	 * homepage is not listed.
+	 *
+	 * A static front page is listed only when it passes is_post_indexable(),
+	 * like every other URL. A latest-posts homepage is no post, so it is
+	 * always listed: in the page sitemap, or the post sitemap when pages are
+	 * hidden, so hiding pages does not drop it.
+	 *
+	 * @param string              $show_on_front The show_on_front option.
+	 * @param WP_Post|object|null $front_page    The static front page, if one is set.
+	 */
+	public static function homepage_sitemap_type( string $show_on_front, $front_page ): string {
+		if ( 'page' === $show_on_front && is_object( $front_page ) ) {
+			return self::is_post_indexable( $front_page ) ? 'page' : '';
+		}
+		foreach ( array( 'page', 'post' ) as $post_type ) {
+			if ( ! self::is_post_type_hidden_from_sitemap( $post_type ) ) {
+				return $post_type;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * The homepage_sitemap_type() for the site's current Reading settings.
+	 */
+	private static function current_homepage_sitemap_type(): string {
+		$show_on_front = (string) get_option( 'show_on_front' );
+		$front_page_id = (int) get_option( 'page_on_front' );
+		$front_page    = ( 'page' === $show_on_front && $front_page_id ) ? get_post( $front_page_id ) : null;
+		return self::homepage_sitemap_type( $show_on_front, $front_page );
 	}
 
 	private static function is_taxonomy_hidden_from_sitemap( string $taxonomy ): bool {
@@ -649,7 +684,7 @@ class SWPS_Sitemap_Manager {
 	 * @param string $post_type Post type.
 	 */
 	private function get_post_type_page_count( string $post_type ): int {
-		return self::post_type_page_count( $post_type, $this->get_post_type_count( $post_type ), $this->get_urls_per_sitemap() );
+		return self::post_type_page_count( $post_type, $this->get_post_type_count( $post_type ), $this->get_urls_per_sitemap(), self::current_homepage_sitemap_type() );
 	}
 
 	/**
@@ -904,19 +939,22 @@ class SWPS_Sitemap_Manager {
 		echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' . "\n";
 		echo '        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">' . "\n";
 
-		// Include homepage on first page of 'page' sitemap.
+		// The homepage opens the first page of one post type sitemap
+		// (usually page), when it is indexable.
 		$front_page_id = 0;
-		if ( 'page' === $post_type && 1 === $page ) {
-			printf(
-				"<url>\n  <loc>%s</loc>\n  <lastmod>%s</lastmod>\n  <priority>1.0</priority>\n</url>\n",
-				esc_url( home_url( '/' ) ),
-				$this->get_site_lastmod()
-			);
+		if ( 1 === $page ) {
+			if ( self::current_homepage_sitemap_type() === $post_type ) {
+				printf(
+					"<url>\n  <loc>%s</loc>\n  <lastmod>%s</lastmod>\n  <priority>1.0</priority>\n</url>\n",
+					esc_url( home_url( '/' ) ),
+					esc_xml( $this->get_site_lastmod() )
+				);
+			}
 
-			// When a static front page is set, it is emitted above as the
-			// homepage URL. Skip it in the loop below so it is not listed
-			// twice (the static front page's permalink is home_url('/')).
-			if ( 'page' === (string) get_option( 'show_on_front' ) ) {
+			// The static front page's permalink is home_url('/'), which is
+			// emitted above (or left out on purpose), so skip it in the loop
+			// below so it is never listed twice or under its own entry.
+			if ( 'page' === $post_type && 'page' === (string) get_option( 'show_on_front' ) ) {
 				$front_page_id = (int) get_option( 'page_on_front' );
 			}
 		}
@@ -1254,8 +1292,8 @@ class SWPS_Sitemap_Manager {
 				$post_type
 			)
 		);
-		// Only `page` is listed with nothing published (for the homepage URL),
-		// so fall back to the site lastmod rather than the current time.
+		// Only the type that lists the homepage is listed with nothing
+		// published, so fall back to the site lastmod rather than the current time.
 		return $date ? gmdate( 'Y-m-d\TH:i:s+00:00', strtotime( $date ) ) : $this->get_site_lastmod();
 	}
 
@@ -1283,9 +1321,9 @@ class SWPS_Sitemap_Manager {
 		}
 		$lastmod = gmdate( 'Y-m-d\TH:i:s+00:00', strtotime( $date ) );
 
-		// Page 1 of the page sitemap also lists the homepage, dated by the
-		// site lastmod, so that file changes whenever the site does.
-		if ( 'page' === $post_type && 1 === $page ) {
+		// Page 1 of the sitemap that lists the homepage is dated by the
+		// site lastmod too, so that file changes whenever the site does.
+		if ( 1 === $page && self::current_homepage_sitemap_type() === $post_type ) {
 			$lastmod = max( $lastmod, $this->get_site_lastmod() );
 		}
 		return $lastmod;
