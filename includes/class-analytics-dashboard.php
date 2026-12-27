@@ -110,9 +110,13 @@ class SWPS_Analytics_Dashboard {
 
 		$daily_stats = $this->tracker->get_daily_stats( $days );
 
-		// Calculate totals.
+		// Calculate totals. Each day's average time is weighted by its views.
+		$total_time = 0.0;
+		foreach ( $daily_stats as $row ) {
+			$total_time += (float) $row['avg_time'] * (int) $row['views'];
+		}
 		$total_views   = array_sum( array_column( $daily_stats, 'views' ) );
-		$avg_time      = $total_views > 0 ? round( array_sum( array_column( $daily_stats, 'avg_time' ) ) / max( count( $daily_stats ), 1 ) ) : 0;
+		$avg_time      = $total_views > 0 ? round( $total_time / $total_views ) : 0;
 		$total_bounces = array_sum( array_column( $daily_stats, 'bounces' ) );
 		$bounce_rate   = $total_views > 0 ? round( ( $total_bounces / $total_views ) * 100 ) : 0;
 

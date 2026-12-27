@@ -340,6 +340,12 @@ class SWPS_Analytics_Tracker {
 
 	/**
 	 * Aggregate raw hits older than 7 days into daily summary, then prune.
+	 *
+	 * Only whole UTC days are rolled up, so each day normally lands in one
+	 * run. When a day does arrive in two parts (an older daily row, or a
+	 * late hit), the merge weights each part's averages by its views. The
+	 * averages are assigned before views, because MySQL applies the
+	 * assignments left to right.
 	 */
 	public function aggregate_and_prune(): void {
 		global $wpdb;
@@ -347,7 +353,7 @@ class SWPS_Analytics_Tracker {
 		$raw   = $wpdb->prefix . self::RAW_TABLE;
 		$daily = $wpdb->prefix . self::DAILY_TABLE;
 
-		$cutoff = gmdate( 'Y-m-d H:i:s', strtotime( '-7 days' ) );
+		$cutoff = gmdate( 'Y-m-d 00:00:00', strtotime( '-7 days' ) );
 
 		// Aggregate raw rows into daily summary.
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -359,9 +365,9 @@ class SWPS_Analytics_Tracker {
              WHERE created_at < %s
              GROUP BY post_id, DATE(created_at)
              ON DUPLICATE KEY UPDATE
+                avg_time_on_page = (avg_time_on_page * views + VALUES(avg_time_on_page) * VALUES(views)) / (views + VALUES(views)),
+                avg_scroll_depth = (avg_scroll_depth * views + VALUES(avg_scroll_depth) * VALUES(views)) / (views + VALUES(views)),
                 views = views + VALUES(views),
-                avg_time_on_page = (avg_time_on_page + VALUES(avg_time_on_page)) / 2,
-                avg_scroll_depth = (avg_scroll_depth + VALUES(avg_scroll_depth)) / 2,
                 bounces = bounces + VALUES(bounces)",
 				$cutoff
 			)
@@ -407,8 +413,8 @@ class SWPS_Analytics_Tracker {
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT date, SUM(views) as views, AVG(avg_time) as avg_time,
-                    AVG(avg_scroll) as avg_scroll, SUM(bounces) as bounces
+				"SELECT date, SUM(views) as views, SUM(avg_time * views) / SUM(views) as avg_time,
+                    SUM(avg_scroll * views) / SUM(views) as avg_scroll, SUM(bounces) as bounces
              FROM (
                  SELECT DATE(created_at) as date, 1 as views, time_on_page as avg_time,
                         scroll_depth as avg_scroll, is_bounce as bounces
@@ -448,8 +454,8 @@ class SWPS_Analytics_Tracker {
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT post_id, SUM(views) as views, AVG(avg_time) as avg_time_on_page,
-                    AVG(avg_scroll) as avg_scroll_depth, SUM(bounces) as bounces
+				"SELECT post_id, SUM(views) as views, SUM(avg_time * views) / SUM(views) as avg_time_on_page,
+                    SUM(avg_scroll * views) / SUM(views) as avg_scroll_depth, SUM(bounces) as bounces
              FROM (
                  SELECT post_id, 1 as views, time_on_page as avg_time,
                         scroll_depth as avg_scroll, is_bounce as bounces
@@ -491,8 +497,8 @@ class SWPS_Analytics_Tracker {
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$result = $wpdb->get_row(
 			$wpdb->prepare(
-				"SELECT SUM(views) as views, AVG(avg_time) as avg_time_on_page,
-                    AVG(avg_scroll) as avg_scroll_depth, SUM(bounces) as bounces
+				"SELECT SUM(views) as views, SUM(avg_time * views) / SUM(views) as avg_time_on_page,
+                    SUM(avg_scroll * views) / SUM(views) as avg_scroll_depth, SUM(bounces) as bounces
              FROM (
                  SELECT 1 as views, time_on_page as avg_time,
                         scroll_depth as avg_scroll, is_bounce as bounces
