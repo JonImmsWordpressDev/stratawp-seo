@@ -197,6 +197,12 @@ class SWPS_Post_List_SEO {
 			wp_send_json_error( array( 'message' => 'Invalid post ID.' ) );
 		}
 
+		// edit_posts only says the user can edit some posts; scoring writes meta
+		// and returns the checks, so it needs this post.
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
+		}
+
 		$result = $this->scorer->score_post( $post_id );
 
 		ob_start();
