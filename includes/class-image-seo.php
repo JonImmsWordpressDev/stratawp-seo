@@ -250,19 +250,22 @@ class SWPS_Image_SEO {
 		);
 	}
 
+	/**
+	 * Alt text from the attachment's own title or file name, without a model.
+	 *
+	 * @param array{filename:string, slug_words:string, parent_title:string, post_title:string} $ctx Attachment context.
+	 */
 	private function generate_alt_heuristic( array $ctx ): string {
-		$words  = $ctx['slug_words'];
-		$title  = $ctx['post_title'];
-		$parent = $ctx['parent_title'];
-
-		// Prefer the cleanest source: parent title > post title > slug words.
-		$base = '';
-		if ( '' !== $parent ) {
-			$base = $parent;
-		} elseif ( '' !== $title && ! preg_match( '/^image[-_ ]?\d*$/i', $title ) ) {
-			$base = $title;
-		} elseif ( '' !== $words ) {
-			$base = ucfirst( $words );
+		// Prefer what describes this image (its title, then its filename
+		// words) so images in one post get different alts. The parent post's
+		// title is the same for every image in the post, so it is only the
+		// fallback for images named by a camera or the OS.
+		$base = self::describe_image( $ctx['post_title'] );
+		if ( '' === $base ) {
+			$base = self::describe_image( $ctx['slug_words'] );
+		}
+		if ( '' === $base ) {
+			$base = $ctx['parent_title'];
 		}
 
 		$base = trim( $base );
@@ -273,9 +276,31 @@ class SWPS_Image_SEO {
 		// Truncate at word boundary to ~120 chars (Google guidance: keep alts short + descriptive).
 		if ( mb_strlen( $base ) > 120 ) {
 			$base = mb_substr( $base, 0, 120 );
-			$base = preg_replace( '/\s+\S*$/', '', $base ) ?: $base;
+			$cut  = preg_replace( '/\s+\S*$/', '', $base );
+			$base = ( is_string( $cut ) && '' !== $cut ) ? $cut : $base;
 		}
 		return $base;
+	}
+
+	/**
+	 * Turn an attachment title or filename words into alt text, or return ''
+	 * when the text names the file rather than what it shows (IMG_1234,
+	 * image-2, a screenshot timestamp, digits only).
+	 *
+	 * @param string $text Attachment title or filename words.
+	 */
+	private static function describe_image( string $text ): string {
+		$text = trim( $text );
+		if ( '' !== $text && ! str_contains( $text, ' ' ) ) {
+			$text = trim( (string) preg_replace( '/[-_]+/', ' ', $text ) );
+		}
+		if ( '' === $text || ! preg_match( '/\p{L}/u', $text ) || preg_match( '/^image\s?\d*$/i', $text ) ) {
+			return '';
+		}
+		if ( class_exists( 'SWPS_Alt_Text_Quality' ) && SWPS_Alt_Text_Quality::looks_like_filename( $text ) ) {
+			return '';
+		}
+		return mb_strtoupper( mb_substr( $text, 0, 1 ) ) . mb_substr( $text, 1 );
 	}
 
 	private function generate_alt_via_ai( array $ctx ): string {
@@ -292,10 +317,11 @@ class SWPS_Image_SEO {
 				. 'no "image of", no "photo of", and no marketing fluff. Use only what the context gives you.';
 
 		$user = sprintf(
-			"Filename: %s\nFilename words: %s\nParent post title: %s\n\nWrite the alt text:",
+			"Filename: %s\nFilename words: %s\nImage title: %s\nParent post title: %s\n\nWrite the alt text:",
 			$ctx['filename'],
 			$ctx['slug_words'],
-			$ctx['parent_title'] ?: '(none)'
+			'' !== $ctx['post_title'] ? $ctx['post_title'] : '(none)',
+			'' !== $ctx['parent_title'] ? $ctx['parent_title'] : '(none)'
 		);
 
 		$resp = $plugin->api->chat( $system, $user, 80 );
