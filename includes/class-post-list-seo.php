@@ -37,6 +37,7 @@ class SWPS_Post_List_SEO {
 		}
 
 		add_action( 'pre_get_posts', array( $this, 'handle_orderby' ) );
+		add_filter( 'posts_clauses', array( $this, 'score_order_clauses' ), 10, 2 );
 		add_action( 'save_post', array( $this, 'invalidate_score' ) );
 		add_action( 'wp_ajax_swps_refresh_seo_score', array( $this, 'ajax_refresh' ) );
 		add_action( 'wp_ajax_swps_bulk_refresh_seo_scores', array( $this, 'ajax_bulk_refresh' ) );
@@ -141,9 +142,33 @@ class SWPS_Post_List_SEO {
 		}
 
 		if ( 'swps_seo_score' === $query->get( 'orderby' ) ) {
-			$query->set( 'meta_key', '_swps_seo_score_value' );
-			$query->set( 'orderby', 'meta_value_num' );
+			$query->set( 'swps_seo_score_sort', true );
 		}
+	}
+
+	/**
+	 * Sort by SEO score with a LEFT JOIN on the score key, so posts with no score
+	 * (never scored, or saved since) stay in the list. A meta_key sort would drop them.
+	 * MySQL puts NULLs first ascending and last descending, which is where unscored posts belong.
+	 *
+	 * @param array    $clauses The query's SQL clauses.
+	 * @param WP_Query $query   The query.
+	 */
+	public function score_order_clauses( array $clauses, WP_Query $query ): array {
+		if ( ! $query->get( 'swps_seo_score_sort' ) ) {
+			return $clauses;
+		}
+
+		global $wpdb;
+		$order = 'ASC' === strtoupper( (string) $query->get( 'order' ) ) ? 'ASC' : 'DESC';
+
+		$clauses['join']   .= $wpdb->prepare(
+			" LEFT JOIN {$wpdb->postmeta} AS swps_score ON ( swps_score.post_id = {$wpdb->posts}.ID AND swps_score.meta_key = %s )",
+			'_swps_seo_score_value'
+		);
+		$clauses['orderby'] = "swps_score.meta_value+0 {$order}, {$wpdb->posts}.post_date DESC, {$wpdb->posts}.ID DESC";
+
+		return $clauses;
 	}
 
 	/**
