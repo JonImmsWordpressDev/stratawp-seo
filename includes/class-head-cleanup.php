@@ -82,9 +82,19 @@ class SWPS_Head_Cleanup {
 			}
 		}
 
+		// Core also prints the generator tag in every feed type (rss2_head,
+		// atom_head and the rest), all through the_generator().
+		if ( get_option( 'swps_cleanup_generator', 0 ) ) {
+			add_filter( 'the_generator', '__return_empty_string' );
+		}
+
 		if ( get_option( 'swps_cleanup_emoji', 0 ) ) {
 			remove_action( 'wp_head', 'print_emoji_detection_script', 7 );
+			remove_action( 'embed_head', 'print_emoji_detection_script' );
 			remove_action( 'wp_print_styles', 'print_emoji_styles' );
+			remove_filter( 'the_content_feed', 'wp_staticize_emoji' );
+			remove_filter( 'comment_text_rss', 'wp_staticize_emoji' );
+			remove_filter( 'wp_mail', 'wp_staticize_emoji_for_email' );
 			remove_action( 'admin_print_scripts', 'print_emoji_detection_script' );
 			remove_action( 'admin_print_styles', 'print_emoji_styles' );
 			add_filter( 'emoji_svg_url', '__return_false' );
