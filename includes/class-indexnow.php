@@ -46,6 +46,14 @@ class SWPS_IndexNow {
 	 */
 	private array $deleted_term_urls = array();
 
+	/**
+	 * Links of terms about to be edited, noted on edit_terms (before the
+	 * update), so a slug or parent change can submit the old URL too.
+	 *
+	 * @var array<int, string>
+	 */
+	private array $edited_term_urls = array();
+
 	public function __construct() {
 		add_action( self::CRON_HOOK, array( $this, 'flush' ) );
 
@@ -64,6 +72,7 @@ class SWPS_IndexNow {
 		add_action( 'before_delete_post', array( $this, 'on_delete_post' ) );
 		add_action( 'wp_trash_post', array( $this, 'on_delete_post' ) );
 		add_action( 'created_term', array( $this, 'on_term_change' ), 10, 3 );
+		add_action( 'edit_terms', array( $this, 'on_pre_edit_term' ), 10, 2 );
 		add_action( 'edited_term', array( $this, 'on_term_change' ), 10, 3 );
 		add_action( 'pre_delete_term', array( $this, 'on_pre_delete_term' ), 10, 2 );
 		add_action( 'delete_term', array( $this, 'on_term_deleted' ) );
@@ -441,6 +450,28 @@ class SWPS_IndexNow {
 		$url = $this->eligible_term_url( $term_id, $taxonomy );
 		if ( '' !== $url ) {
 			self::enqueue_url( $url );
+		}
+
+		// A slug or parent change leaves the old link dead: submit it too.
+		if ( isset( $this->edited_term_urls[ $term_id ] ) ) {
+			$old = $this->edited_term_urls[ $term_id ];
+			unset( $this->edited_term_urls[ $term_id ] );
+			if ( $old !== $url ) {
+				self::enqueue_url( $old );
+			}
+		}
+	}
+
+	/**
+	 * Note a term's link before it is edited, while it still has its old slug.
+	 *
+	 * @param int    $term_id  Term ID.
+	 * @param string $taxonomy Taxonomy name.
+	 */
+	public function on_pre_edit_term( int $term_id, string $taxonomy ): void {
+		$url = $this->eligible_term_url( $term_id, $taxonomy );
+		if ( '' !== $url ) {
+			$this->edited_term_urls[ $term_id ] = $url;
 		}
 	}
 
