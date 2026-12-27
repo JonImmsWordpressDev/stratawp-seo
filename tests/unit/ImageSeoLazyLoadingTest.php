@@ -46,6 +46,42 @@ class ImageSeoLazyLoadingTest extends TestCase {
 	}
 
 	// -------------------------------------------------------------------------
+	// Core decides for images with dimensions (#342)
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Core keeps the first content images eager by leaving loading off; this pass must not undo that.
+	 */
+	public function test_leaves_an_image_core_kept_eager_alone(): void {
+		$html = '<img src="a.jpg" width="1200" height="800" fetchpriority="high" decoding="async"><img src="b.jpg" width="1200" height="800" decoding="async">';
+		$this->assertSame( $html, $this->subject()->enforce_lazy_loading( $html ) );
+	}
+
+	/**
+	 * Unquoted and upper-case width and height count as dimensions.
+	 */
+	public function test_leaves_an_image_with_unquoted_dimensions_alone(): void {
+		$html = '<img src=b.jpg WIDTH=300 height=200 />';
+		$this->assertSame( $html, $this->subject()->enforce_lazy_loading( $html ) );
+	}
+
+	/**
+	 * Core skips an image with only one dimension, so this pass still lazy-loads it.
+	 */
+	public function test_still_lazies_an_image_with_only_one_dimension(): void {
+		$out = $this->subject()->enforce_lazy_loading( '<img src="b.jpg" width="300">' );
+		$this->assertSame( '<img src="b.jpg" width="300" loading="lazy" decoding="async">', $out );
+	}
+
+	/**
+	 * Data attributes named like width and height are not dimensions.
+	 */
+	public function test_data_dimensions_are_not_dimensions(): void {
+		$out = $this->subject()->enforce_lazy_loading( '<img data-width="300" data-height="200" src="b.jpg">' );
+		$this->assertSame( '<img data-width="300" data-height="200" src="b.jpg" loading="lazy" decoding="async">', $out );
+	}
+
+	// -------------------------------------------------------------------------
 	// Existing behaviour must survive
 	// -------------------------------------------------------------------------
 
@@ -83,8 +119,8 @@ class ImageSeoLazyLoadingTest extends TestCase {
 	}
 
 	public function test_keeps_the_self_closing_slash_at_the_end(): void {
-		$out = $this->subject()->enforce_lazy_loading( '<p><img decoding="async" width="10" height="10" src="b.jpg" /></p>' );
-		$this->assertSame( '<p><img decoding="async" width="10" height="10" src="b.jpg" loading="lazy" /></p>', $out );
+		$out = $this->subject()->enforce_lazy_loading( '<p><img decoding="async" src="b.jpg" /></p>' );
+		$this->assertSame( '<p><img decoding="async" src="b.jpg" loading="lazy" /></p>', $out );
 	}
 
 	public function test_self_closing_tag_without_space_or_decoding(): void {
