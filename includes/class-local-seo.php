@@ -76,6 +76,12 @@ class SWPS_Local_SEO {
 	 */
 	public const MAX_SPECIAL_HOURS = 30;
 
+	/**
+	 * Days a special-hours row is kept after it ends, so a row that just
+	 * passed does not vanish while the owner is looking at it.
+	 */
+	public const SPECIAL_HOURS_KEEP_DAYS = 30;
+
 	public function __construct() {
 		add_action( 'admin_menu', array( $this, 'register_menu' ), 20 );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
@@ -206,7 +212,27 @@ class SWPS_Local_SEO {
 		// Hours — keyed by canonical day name.
 		$clean['hours'] = self::sanitize_hours( $input['hours'] ?? array() );
 
-		$clean['special_hours'] = self::sanitize_special_hours( $input['special_hours'] ?? array() );
+		$today                  = (string) wp_date( 'Y-m-d' );
+		$clean['special_hours'] = self::sanitize_special_hours( $input['special_hours'] ?? array(), $today );
+		$over_cap               = self::special_hours_over_cap( $input['special_hours'] ?? array(), $today );
+		if ( $over_cap > 0 ) {
+			add_settings_error(
+				self::OPTION_KEY,
+				'swps_special_hours_cap',
+				sprintf(
+					/* translators: 1: number of rows not saved, 2: most rows kept */
+					_n(
+						'%1$d upcoming special hours row was not saved: at most %2$d upcoming rows are kept, the soonest first.',
+						'%1$d upcoming special hours rows were not saved: at most %2$d upcoming rows are kept, the soonest first.',
+						$over_cap,
+						'stratawp-seo'
+					),
+					$over_cap,
+					self::MAX_SPECIAL_HOURS
+				),
+				'warning'
+			);
+		}
 
 		return $clean;
 	}
@@ -296,10 +322,74 @@ class SWPS_Local_SEO {
 	 * neither closed nor fully timed is dropped. Rows come back sorted by start
 	 * date, at most MAX_SPECIAL_HOURS of them.
 	 *
-	 * @param mixed $rows Raw rows from the settings form.
+	 * With $today, rows that ended more than SPECIAL_HOURS_KEEP_DAYS days ago
+	 * are dropped, and the cap keeps rows that have not ended yet first (the
+	 * soonest), then the most recently ended ones. Without it, the cap keeps
+	 * the earliest rows.
+	 *
+	 * @param mixed  $rows  Raw rows from the settings form.
+	 * @param string $today Today's date (Y-m-d) in the site timezone, or ''.
 	 * @return array<int, array{from: string, to: string, closed: int, open: string, close: string}>
 	 */
-	public static function sanitize_special_hours( $rows ): array {
+	public static function sanitize_special_hours( $rows, string $today = '' ): array {
+		$clean = self::valid_special_rows( $rows );
+		$today = self::normalize_date( $today );
+
+		if ( '' !== $today ) {
+			$keep_from = gmdate( 'Y-m-d', (int) strtotime( $today . ' 00:00:00 UTC -' . self::SPECIAL_HOURS_KEEP_DAYS . ' days' ) );
+			$upcoming  = array();
+			$past      = array();
+			foreach ( $clean as $row ) {
+				if ( $row['to'] >= $today ) {
+					$upcoming[] = $row;
+				} elseif ( $row['to'] >= $keep_from ) {
+					$past[] = $row;
+				}
+			}
+			usort(
+				$past,
+				static function ( array $a, array $b ): int {
+					return array( $b['to'], $b['from'] ) <=> array( $a['to'], $a['from'] );
+				}
+			);
+			$clean = array_merge( $upcoming, $past );
+		}
+
+		$clean = array_slice( $clean, 0, self::MAX_SPECIAL_HOURS );
+		usort(
+			$clean,
+			static function ( array $a, array $b ): int {
+				return array( $a['from'], $a['to'] ) <=> array( $b['from'], $b['to'] );
+			}
+		);
+		return $clean;
+	}
+
+	/**
+	 * How many valid rows that have not ended by $today are beyond the cap,
+	 * so sanitize_special_hours() leaves them out.
+	 *
+	 * @param mixed  $rows  Raw rows from the settings form.
+	 * @param string $today Today's date (Y-m-d) in the site timezone.
+	 * @return int
+	 */
+	public static function special_hours_over_cap( $rows, string $today ): int {
+		$upcoming = 0;
+		foreach ( self::valid_special_rows( $rows ) as $row ) {
+			if ( $row['to'] >= $today ) {
+				++$upcoming;
+			}
+		}
+		return max( 0, $upcoming - self::MAX_SPECIAL_HOURS );
+	}
+
+	/**
+	 * The valid special-hours rows, cleaned and sorted by start date, uncapped.
+	 *
+	 * @param mixed $rows Raw rows.
+	 * @return array<int, array{from: string, to: string, closed: int, open: string, close: string}>
+	 */
+	private static function valid_special_rows( $rows ): array {
 		if ( ! is_array( $rows ) ) {
 			return array();
 		}
@@ -343,7 +433,7 @@ class SWPS_Local_SEO {
 			}
 		);
 
-		return array_slice( $clean, 0, self::MAX_SPECIAL_HOURS );
+		return $clean;
 	}
 
 	/**
@@ -360,7 +450,7 @@ class SWPS_Local_SEO {
 		}
 
 		$spec = array();
-		foreach ( self::sanitize_special_hours( $rows ) as $row ) {
+		foreach ( self::sanitize_special_hours( $rows, $today ) as $row ) {
 			if ( $row['to'] < $today ) {
 				continue;
 			}
