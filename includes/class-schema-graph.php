@@ -524,7 +524,7 @@ class SWPS_Schema_Graph {
 
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-LD script tag.
 		echo '<script type="application/ld+json">'
-			. wp_json_encode( $doc, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT )
+			. wp_json_encode( $doc, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_HEX_TAG )
 			. '</script>' . "\n";
 	}
 }

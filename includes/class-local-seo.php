@@ -675,7 +675,7 @@ class SWPS_Local_SEO {
 
         // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-LD.
 		echo '<script type="application/ld+json">'
-			. wp_json_encode( $schema, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT )
+			. wp_json_encode( $schema, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_HEX_TAG )
 			. '</script>' . "\n";
 	}
 

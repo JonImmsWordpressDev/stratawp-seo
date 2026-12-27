@@ -40,6 +40,11 @@ if ( ! function_exists( 'get_option' ) ) {
 		return $default_value;
 	}
 }
+if ( ! function_exists( 'wp_json_encode' ) ) {
+	function wp_json_encode( $data, int $options = 0, int $depth = 512 ) {
+		return json_encode( $data, $options, $depth );
+	}
+}
 if ( ! function_exists( 'get_the_title' ) ) {
 	function get_the_title(): string {
 		return 'Test Post';
@@ -229,5 +234,25 @@ class SchemaGraphTest extends TestCase {
 		$json   = json_encode( $schema_arr );
 		$result = SWPS_Schema_Graph::normalize_faq_schema( $json );
 		$this->assertSame( 'FAQPage', $result['@type'] );
+	}
+
+	// -------------------------------------------------------------------------
+	// output(): a value containing </script> cannot end the script element
+	// -------------------------------------------------------------------------
+
+	public function test_output_keeps_script_close_tags_inside_the_json(): void {
+		$headline = 'Closing the </script><script>alert(1)</script> tag';
+		$graph    = new SWPS_Schema_Graph();
+		$graph->add_node( array( '@type' => 'Article', '@id' => '#article', 'headline' => $headline ) );
+
+		ob_start();
+		$graph->output();
+		$html = (string) ob_get_clean();
+
+		$this->assertSame( 1, substr_count( strtolower( $html ), '</script' ) );
+
+		$json = substr( $html, strlen( '<script type="application/ld+json">' ), -strlen( "</script>\n" ) );
+		$doc  = json_decode( $json, true );
+		$this->assertSame( $headline, $doc['@graph'][0]['headline'] );
 	}
 }
