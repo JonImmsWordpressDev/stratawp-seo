@@ -25,6 +25,14 @@ class SWPS_Redirect_Manager {
 	 */
 	public const MAX_DESCENDANT_REDIRECTS = 200;
 
+	/**
+	 * Links of terms about to be edited, noted on edit_terms (before the
+	 * update) and compared with the new link on edited_term.
+	 *
+	 * @var array<int, string>
+	 */
+	private array $term_links_before = array();
+
 	public function __construct() {
 		// Execute redirects — must be very early.
 		add_action( 'template_redirect', array( $this, 'maybe_redirect' ), 1 );
@@ -35,6 +43,8 @@ class SWPS_Redirect_Manager {
 		// Auto-redirect on slug change.
 		if ( get_option( 'swps_auto_redirect_slug_change', 1 ) ) {
 			add_action( 'post_updated', array( $this, 'detect_slug_change' ), 10, 3 );
+			add_action( 'edit_terms', array( $this, 'note_term_link' ), 10, 2 );
+			add_action( 'edited_term', array( $this, 'detect_term_slug_change' ), 10, 3 );
 		}
 
 		// AJAX handlers.
@@ -483,12 +493,110 @@ class SWPS_Redirect_Manager {
 	}
 
 	/**
+	 * Note a public term's link before it is edited: on edited_term the term
+	 * already carries its new slug and parent.
+	 *
+	 * @param int    $term_id  Term ID.
+	 * @param string $taxonomy Taxonomy name.
+	 */
+	public function note_term_link( int $term_id, string $taxonomy ): void {
+		$tax = get_taxonomy( $taxonomy );
+		if ( ! $tax || empty( $tax->public ) ) {
+			return;
+		}
+
+		$link = get_term_link( $term_id, $taxonomy );
+		if ( is_string( $link ) && '' !== $link ) {
+			$this->term_links_before[ $term_id ] = $link;
+		}
+	}
+
+	/**
+	 * Redirect a term's old archive URL when its slug or parent changed, and
+	 * the old URLs of its child terms, whose paths changed with it.
+	 *
+	 * @param int    $term_id  Term ID.
+	 * @param int    $tt_id    Term taxonomy ID.
+	 * @param string $taxonomy Taxonomy name.
+	 */
+	public function detect_term_slug_change( int $term_id, int $tt_id, string $taxonomy ): void {
+		if ( ! isset( $this->term_links_before[ $term_id ] ) ) {
+			return;
+		}
+
+		$old_link = $this->term_links_before[ $term_id ];
+		unset( $this->term_links_before[ $term_id ] );
+
+		$new_link = get_term_link( $term_id, $taxonomy );
+		if ( ! is_string( $new_link ) ) {
+			return;
+		}
+
+		$paths = self::slug_change_paths( $old_link, $new_link );
+		if ( ! $paths ) {
+			return;
+		}
+
+		$this->add_slug_change_redirect( $paths[0], $paths[1] );
+
+		if ( is_taxonomy_hierarchical( $taxonomy ) ) {
+			$this->redirect_child_terms( $term_id, $taxonomy, $paths[0], $paths[1] );
+		}
+	}
+
+	/**
+	 * Redirect the old URLs of a term's descendants after its path changed.
+	 *
+	 * @param int    $term_id  The term whose path changed.
+	 * @param string $taxonomy Its taxonomy.
+	 * @param string $old_path Its path before the change.
+	 * @param string $new_path Its path after the change.
+	 */
+	private function redirect_child_terms( int $term_id, string $taxonomy, string $old_path, string $new_path ): void {
+		$children = get_term_children( $term_id, $taxonomy );
+		if ( ! is_array( $children ) || ! $children ) {
+			return;
+		}
+
+		if ( count( $children ) > self::MAX_DESCENDANT_REDIRECTS ) {
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operational warning for site owners.
+			error_log(
+				sprintf(
+					'[StrataWP SEO] %s term %d changed URL with %d child terms; only the first %d were redirected.',
+					$taxonomy,
+					$term_id,
+					count( $children ),
+					self::MAX_DESCENDANT_REDIRECTS
+				)
+			);
+			$children = array_slice( $children, 0, self::MAX_DESCENDANT_REDIRECTS );
+		}
+
+		foreach ( $children as $child_id ) {
+			$child_link = get_term_link( (int) $child_id, $taxonomy );
+			if ( ! is_string( $child_link ) ) {
+				continue;
+			}
+
+			$child_new = wp_parse_url( $child_link, PHP_URL_PATH );
+			if ( ! is_string( $child_new ) ) {
+				continue;
+			}
+
+			$child_old = self::descendant_old_path( $old_path, $new_path, $child_new );
+			if ( null !== $child_old ) {
+				$this->add_slug_change_redirect( $child_old, $child_new );
+			}
+		}
+	}
+
+	/**
 	 * Add one slug-change redirect, after clearing the redirects it conflicts with.
 	 *
 	 * @param string $old_path Path before the change.
 	 * @param string $new_path Path after the change.
 	 */
-	private function add_slug_change_redirect( string $old_path, string $new_path ): void {
+	protected function add_slug_change_redirect( string $old_path, string $new_path ): void {
 		$this->clear_slug_change_conflicts( $old_path, $new_path );
 		// The new path is the same live post, even when it is the posts page.
 		$this->add_redirect( $old_path, $new_path, 301, false, true );

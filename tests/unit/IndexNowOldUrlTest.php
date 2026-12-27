@@ -81,6 +81,40 @@ class IndexNowOldUrlTest extends TestCase {
 		$this->assertSame( array(), get_option( SWPS_IndexNow::OPT_QUEUE, array() ) );
 	}
 
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_renamed_term_queues_new_and_old_link(): void {
+		self::stub_wordpress();
+		$GLOBALS['swps_test_term_links'][7] = 'https://example.com/category/news/';
+		$indexnow                           = new SWPS_IndexNow();
+
+		$indexnow->on_pre_edit_term( 7, 'category' );
+		$GLOBALS['swps_test_term_links'][7] = 'https://example.com/category/company-news/';
+		$indexnow->on_term_change( 7, 70, 'category' );
+
+		$this->assertSame(
+			array( 'https://example.com/category/company-news/', 'https://example.com/category/news/' ),
+			get_option( SWPS_IndexNow::OPT_QUEUE )
+		);
+	}
+
+	/**
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_term_edit_without_slug_change_queues_one_link(): void {
+		self::stub_wordpress();
+		$GLOBALS['swps_test_term_links'][7] = 'https://example.com/category/news/';
+		$indexnow                           = new SWPS_IndexNow();
+
+		$indexnow->on_pre_edit_term( 7, 'category' );
+		$indexnow->on_term_change( 7, 70, 'category' );
+
+		$this->assertSame( array( 'https://example.com/category/news/' ), get_option( SWPS_IndexNow::OPT_QUEUE ) );
+	}
+
 	private static function post( string $slug, string $modified ): object {
 		return (object) array(
 			'ID'                => 10,
