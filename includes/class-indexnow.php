@@ -38,6 +38,14 @@ class SWPS_IndexNow {
 
 	const SETTINGS_GROUP = 'swps_indexnow_settings';
 
+	/**
+	 * Links of terms about to be deleted, noted on pre_delete_term (while the term
+	 * still exists) and queued on delete_term.
+	 *
+	 * @var array<int, string>
+	 */
+	private array $deleted_term_urls = array();
+
 	public function __construct() {
 		add_action( self::CRON_HOOK, array( $this, 'flush' ) );
 
@@ -57,7 +65,8 @@ class SWPS_IndexNow {
 		add_action( 'wp_trash_post', array( $this, 'on_delete_post' ) );
 		add_action( 'created_term', array( $this, 'on_term_change' ), 10, 3 );
 		add_action( 'edited_term', array( $this, 'on_term_change' ), 10, 3 );
-		add_action( 'delete_term', array( $this, 'on_term_change' ), 10, 3 );
+		add_action( 'pre_delete_term', array( $this, 'on_pre_delete_term' ), 10, 2 );
+		add_action( 'delete_term', array( $this, 'on_term_deleted' ) );
 	}
 
 	/**
@@ -395,10 +404,14 @@ class SWPS_IndexNow {
 		if ( '' !== $modified && (string) get_post_meta( $post->ID, self::META_SUBMITTED, true ) === $modified ) {
 			return; // No-op resave — content unchanged since last push.
 		}
-		$url = get_permalink( $post );
+		$url      = get_permalink( $post );
+		$previous = (string) get_post_meta( $post->ID, self::META_LAST_URL, true );
 		update_post_meta( $post->ID, self::META_LAST_URL, $url );
 		update_post_meta( $post->ID, self::META_SUBMITTED, $modified );
 		self::enqueue_url( $url );
+		if ( '' !== $previous && $previous !== $url ) {
+			self::enqueue_url( $previous ); // The slug changed: tell engines the old URL moved.
+		}
 	}
 
 	/** Fired on every status change: enqueue on publish, submit the dead URL on unpublish. */
@@ -425,25 +438,59 @@ class SWPS_IndexNow {
 
 	/** Submit a taxonomy term's URL when it changes, if its taxonomy is public + eligible. */
 	public function on_term_change( int $term_id, int $tt_id, string $taxonomy ): void {
+		$url = $this->eligible_term_url( $term_id, $taxonomy );
+		if ( '' !== $url ) {
+			self::enqueue_url( $url );
+		}
+	}
+
+	/**
+	 * Note a term's link before it is deleted: on delete_term the term row is already gone.
+	 *
+	 * @param int    $term_id  Term ID.
+	 * @param string $taxonomy Taxonomy name.
+	 */
+	public function on_pre_delete_term( int $term_id, string $taxonomy ): void {
+		$url = $this->eligible_term_url( $term_id, $taxonomy );
+		if ( '' !== $url ) {
+			$this->deleted_term_urls[ $term_id ] = $url;
+		}
+	}
+
+	/**
+	 * Submit the link noted on pre_delete_term so engines recrawl it (404/410).
+	 *
+	 * @param int $term_id Term ID.
+	 */
+	public function on_term_deleted( int $term_id ): void {
+		if ( isset( $this->deleted_term_urls[ $term_id ] ) ) {
+			self::enqueue_url( $this->deleted_term_urls[ $term_id ] );
+			unset( $this->deleted_term_urls[ $term_id ] );
+		}
+	}
+
+	/**
+	 * A term's link if auto-submit is on and the term is public and indexable, else ''.
+	 *
+	 * @param int    $term_id  Term ID.
+	 * @param string $taxonomy Taxonomy name.
+	 */
+	private function eligible_term_url( int $term_id, string $taxonomy ): string {
 		if ( ! get_option( self::OPT_ENABLED, 0 ) || ! get_option( self::OPT_AUTO, 1 ) ) {
-			return;
+			return '';
 		}
 		if ( self::should_skip_environment() ) {
-			return;
+			return '';
 		}
 		$tax = get_taxonomy( $taxonomy );
 		if ( ! $tax || empty( $tax->public ) ) {
-			return;
+			return '';
 		}
 		if ( ! SWPS_Sitemap_Manager::is_term_indexable( $term_id, $taxonomy ) ) {
-			return;
+			return '';
 		}
-		// Note: on delete_term the term row is already gone, so get_term_link() returns WP_Error and the removal is skipped.
-		// Term de-indexing on deletion is a known gap (posts handle removal via the stashed _swps_indexnow_last_url).
 		$url = get_term_link( $term_id, $taxonomy );
-		if ( ! is_wp_error( $url ) ) {
-			self::enqueue_url( (string) $url );
-		}
+		return is_wp_error( $url ) ? '' : (string) $url;
 	}
 
 	/** Enqueue the stashed public URL for a removed/unpublished post. */
