@@ -191,16 +191,18 @@ class SWPS_Local_SEO {
 
 		$clean['email'] = isset( $input['email'] ) ? sanitize_email( $input['email'] ) : '';
 
-		// Geo — must be valid float-ish (or empty). Stored as string to preserve formatting.
-		foreach ( array( 'latitude', 'longitude' ) as $geo ) {
-			$val = isset( $input[ $geo ] ) ? trim( (string) $input[ $geo ] ) : '';
-			if ( '' === $val ) {
-				$clean[ $geo ] = '';
-			} elseif ( is_numeric( $val ) ) {
-				$clean[ $geo ] = (string) (float) $val;
-			} else {
-				$clean[ $geo ] = '';
-			}
+		$geo                = self::sanitize_geo( $input['latitude'] ?? '', $input['longitude'] ?? '' );
+		$clean['latitude']  = $geo['latitude'];
+		$clean['longitude'] = $geo['longitude'];
+		foreach ( $geo['rejected'] as $field ) {
+			add_settings_error(
+				self::OPTION_KEY,
+				'swps_geo_' . $field,
+				'latitude' === $field
+					? __( 'Latitude was not saved: enter a number from -90 to 90, or paste both coordinates as Google Maps copies them.', 'stratawp-seo' )
+					: __( 'Longitude was not saved: enter a number from -180 to 180, or paste both coordinates as Google Maps copies them.', 'stratawp-seo' ),
+				'warning'
+			);
 		}
 
 		// Area served — newline-separated list, one location per line.
@@ -235,6 +237,62 @@ class SWPS_Local_SEO {
 		}
 
 		return $clean;
+	}
+
+	/**
+	 * Clean the latitude and longitude fields.
+	 *
+	 * Google Maps copies both coordinates as one string ("41.25650, -95.93450").
+	 * Pasted into either field while the other is empty, it fills both, in that
+	 * order. A value that is not a number, or is outside -90..90 (latitude) or
+	 * -180..180 (longitude), is stored empty and its field is listed in
+	 * `rejected`, so the settings page can say it was not saved.
+	 *
+	 * @param mixed $lat_in Raw latitude from the settings form.
+	 * @param mixed $lng_in Raw longitude from the settings form.
+	 * @return array{latitude: string, longitude: string, rejected: list<string>}
+	 */
+	public static function sanitize_geo( $lat_in, $lng_in ): array {
+		$raw = array(
+			'latitude'  => is_scalar( $lat_in ) ? trim( (string) $lat_in ) : '',
+			'longitude' => is_scalar( $lng_in ) ? trim( (string) $lng_in ) : '',
+		);
+
+		$pair   = '/^([-+]?\d+(?:\.\d+)?)\s*(?:,\s*|\s+)([-+]?\d+(?:\.\d+)?)$/';
+		$others = array(
+			'latitude'  => 'longitude',
+			'longitude' => 'latitude',
+		);
+		foreach ( $others as $field => $other ) {
+			if ( '' === $raw[ $other ] && preg_match( $pair, $raw[ $field ], $m ) ) {
+				$raw = array(
+					'latitude'  => $m[1],
+					'longitude' => $m[2],
+				);
+				break;
+			}
+		}
+
+		$limits = array(
+			'latitude'  => 90.0,
+			'longitude' => 180.0,
+		);
+		$out    = array(
+			'latitude'  => '',
+			'longitude' => '',
+			'rejected'  => array(),
+		);
+		foreach ( $limits as $field => $limit ) {
+			if ( '' === $raw[ $field ] ) {
+				continue;
+			}
+			if ( is_numeric( $raw[ $field ] ) && abs( (float) $raw[ $field ] ) <= $limit ) {
+				$out[ $field ] = (string) (float) $raw[ $field ];
+			} else {
+				$out['rejected'][] = $field;
+			}
+		}
+		return $out;
 	}
 
 	/**
