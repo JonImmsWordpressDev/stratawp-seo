@@ -51,13 +51,16 @@ class VideoSchemaTest extends TestCase {
 
 	public static function vimeo_urls(): array {
 		return array(
-			'plain'    => array( 'https://vimeo.com/76979871', '' ),
-			'www'      => array( 'https://www.vimeo.com/76979871/', '' ),
-			'channel'  => array( 'https://vimeo.com/channels/staffpicks/76979871', '' ),
-			'group'    => array( 'https://vimeo.com/groups/shortfilms/videos/76979871', '' ),
-			'unlisted' => array( 'https://vimeo.com/76979871/8272103f6e', '8272103f6e' ),
-			'player'   => array( 'https://player.vimeo.com/video/76979871', '' ),
-			'player h' => array( 'https://player.vimeo.com/video/76979871?h=8272103f6e&badge=0', '8272103f6e' ),
+			'plain'         => array( 'https://vimeo.com/76979871', '' ),
+			'www'           => array( 'https://www.vimeo.com/76979871/', '' ),
+			'channel'       => array( 'https://vimeo.com/channels/staffpicks/76979871', '' ),
+			'group'         => array( 'https://vimeo.com/groups/shortfilms/videos/76979871', '' ),
+			'unlisted'      => array( 'https://vimeo.com/76979871/8272103f6e', '8272103f6e' ),
+			'showcase'      => array( 'https://vimeo.com/showcase/11290000/video/76979871', '' ),
+			'album'         => array( 'https://vimeo.com/album/2222/video/76979871', '' ),
+			'showcase hash' => array( 'https://vimeo.com/showcase/11290000/video/76979871/8272103f6e', '8272103f6e' ),
+			'player'        => array( 'https://player.vimeo.com/video/76979871', '' ),
+			'player h'      => array( 'https://player.vimeo.com/video/76979871?h=8272103f6e&badge=0', '8272103f6e' ),
 		);
 	}
 
@@ -70,14 +73,18 @@ class VideoSchemaTest extends TestCase {
 
 	public static function not_videos(): array {
 		return array(
-			'other site'      => array( 'https://example.com/watch?v=dQw4w9WgXcQ' ),
-			'lookalike host'  => array( 'https://notyoutube.com/watch?v=dQw4w9WgXcQ' ),
-			'channel page'    => array( 'https://www.youtube.com/@somechannel' ),
-			'short id'        => array( 'https://youtu.be/abc' ),
-			'no id'           => array( 'https://www.youtube.com/watch' ),
-			'vimeo profile'   => array( 'https://vimeo.com/someone' ),
-			'not a url'       => array( 'youtube.com/watch?v=dQw4w9WgXcQ' ),
-			'javascript'      => array( 'javascript:alert(1)' ),
+			'other site'        => array( 'https://example.com/watch?v=dQw4w9WgXcQ' ),
+			'lookalike host'    => array( 'https://notyoutube.com/watch?v=dQw4w9WgXcQ' ),
+			'channel page'      => array( 'https://www.youtube.com/@somechannel' ),
+			'short id'          => array( 'https://youtu.be/abc' ),
+			'no id'             => array( 'https://www.youtube.com/watch' ),
+			'vimeo profile'     => array( 'https://vimeo.com/someone' ),
+			'vimeo showcase'    => array( 'https://vimeo.com/showcase/11290000' ),
+			'vimeo album'       => array( 'https://vimeo.com/album/2222' ),
+			'vimeo event'       => array( 'https://vimeo.com/event/4455667' ),
+			'vimeo event embed' => array( 'https://vimeo.com/event/4455667/embed' ),
+			'not a url'         => array( 'youtube.com/watch?v=dQw4w9WgXcQ' ),
+			'javascript'        => array( 'javascript:alert(1)' ),
 		);
 	}
 
