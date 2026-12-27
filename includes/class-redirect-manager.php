@@ -331,9 +331,7 @@ class SWPS_Redirect_Manager {
 		);
 
 		if ( 410 === (int) $redirect->type ) {
-			status_header( 410 );
-			nocache_headers();
-			echo '<h1>410 Gone</h1><p>This page has been permanently removed.</p>';
+			$this->render_gone( $redirect );
 			exit;
 		}
 
@@ -347,6 +345,54 @@ class SWPS_Redirect_Manager {
 
 		wp_redirect( $redirect->target_url, (int) $redirect->type );
 		exit;
+	}
+
+	/**
+	 * Answer a 410 Gone redirect with the theme's 404 page.
+	 *
+	 * Search engines only need the 410 status. Visitors get the page they
+	 * would see on a 404, with the site's header, menu and search, instead
+	 * of a bare fragment. Without a 404 template, wp_die() prints a full,
+	 * translatable page with the same status. Does not exit.
+	 *
+	 * @param object $redirect The matched redirect row.
+	 */
+	public function render_gone( object $redirect ): void {
+		global $wp_query;
+
+		if ( $wp_query instanceof WP_Query ) {
+			$wp_query->set_404();
+		}
+		status_header( 410 );
+		nocache_headers();
+
+		$template = (string) get_query_template( '404' );
+		if ( '' !== $template ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core hook, applied as core's template loader does.
+			$template = (string) apply_filters( 'template_include', $template );
+		}
+
+		/**
+		 * Filter the template a 410 Gone redirect renders.
+		 *
+		 * Defaults to the theme's 404 template. Return '' to print the
+		 * plain fallback page instead.
+		 *
+		 * @param string $template Template file path, or '' when the theme has none.
+		 * @param object $redirect The matched redirect row.
+		 */
+		$template = (string) apply_filters( 'swps_gone_template', $template, $redirect );
+
+		if ( '' !== $template && is_file( $template ) ) {
+			include $template;
+			return;
+		}
+
+		wp_die(
+			esc_html__( 'This page has been permanently removed.', 'stratawp-seo' ),
+			esc_html__( 'Gone', 'stratawp-seo' ),
+			array( 'response' => 410 )
+		);
 	}
 
 	/**
