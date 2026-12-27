@@ -26,6 +26,13 @@ if ( ! function_exists( 'wp_get_environment_type' ) ) {
 	}
 }
 
+if ( ! function_exists( 'get_option' ) ) {
+	function get_option( $option, $default_value = false ) {
+		return $GLOBALS['swps_test_options'][ $option ] ?? $default_value;
+	}
+}
+
+require_once __DIR__ . '/../../includes/class-sitemap-manager.php';
 require_once __DIR__ . '/../../includes/class-indexnow.php';
 
 class IndexNowHelpersTest extends TestCase {
@@ -83,6 +90,22 @@ class IndexNowHelpersTest extends TestCase {
 	public function test_should_not_skip_on_production_live_host(): void {
 		$GLOBALS['swps_test_env']  = 'production';
 		$GLOBALS['swps_test_home'] = 'https://www.jonimms.com';
+		$this->assertFalse( SWPS_IndexNow::should_skip_environment() );
+	}
+
+	/**
+	 * Issue #356: nothing is sent while Settings > Reading discourages search engines.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_should_skip_when_site_discourages_search_engines(): void {
+		$GLOBALS['swps_test_env']     = 'production';
+		$GLOBALS['swps_test_home']    = 'https://www.jonimms.com';
+		$GLOBALS['swps_test_options'] = array( 'blog_public' => '0' );
+		$this->assertTrue( SWPS_IndexNow::should_skip_environment() );
+
+		$GLOBALS['swps_test_options'] = array( 'blog_public' => '1' );
 		$this->assertFalse( SWPS_IndexNow::should_skip_environment() );
 	}
 

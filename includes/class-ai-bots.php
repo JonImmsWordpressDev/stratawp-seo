@@ -163,7 +163,8 @@ class SWPS_AI_Bots {
 	 * Intercept requests for llms.txt and llms-full.txt under the home path and serve the generated file.
 	 */
 	public function maybe_serve_llms_txt(): void {
-		if ( ! get_option( 'swps_llms_txt_enabled', 1 ) ) {
+		// Not offered to crawlers while the site discourages search engines.
+		if ( ! get_option( 'swps_llms_txt_enabled', 1 ) || ! SWPS_Sitemap_Manager::is_site_public() ) {
 			return;
 		}
 

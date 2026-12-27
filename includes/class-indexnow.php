@@ -259,13 +259,24 @@ class SWPS_IndexNow {
 		return str_contains( $host, '.staging.' ) || str_contains( $host, '.dev.' );
 	}
 
-	/** True when submissions must be suppressed (non-production or staging host). */
+	/** True when submissions must be suppressed (site not public, non-production or staging host). */
 	public static function should_skip_environment(): bool {
+		if ( ! SWPS_Sitemap_Manager::is_site_public() ) {
+			return true;
+		}
 		if ( function_exists( 'wp_get_environment_type' ) && 'production' !== wp_get_environment_type() ) {
 			return true;
 		}
 		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 		return self::is_staging_host( $host );
+	}
+
+	/** Why submissions are paused, for the manual submit actions. */
+	private static function skip_message(): string {
+		if ( ! SWPS_Sitemap_Manager::is_site_public() ) {
+			return __( 'IndexNow is paused while Settings > Reading discourages search engines from indexing this site.', 'stratawp-seo' );
+		}
+		return __( 'IndexNow is paused on non-production environments.', 'stratawp-seo' );
 	}
 
 	/**
@@ -472,7 +483,7 @@ class SWPS_IndexNow {
 			wp_send_json_error( array( 'message' => __( 'Insufficient permissions.', 'stratawp-seo' ) ) );
 		}
 		if ( self::should_skip_environment() ) {
-			wp_send_json_error( array( 'message' => __( 'IndexNow is paused on non-production environments.', 'stratawp-seo' ) ) );
+			wp_send_json_error( array( 'message' => self::skip_message() ) );
 		}
 		$urls    = SWPS_Sitemap_Manager::get_indexable_urls();
 		$results = $this->submit_urls( $urls, 'bulk' );
@@ -504,7 +515,7 @@ class SWPS_IndexNow {
 			wp_send_json_error( array( 'message' => __( 'IndexNow is disabled. Enable it under Sitemaps → IndexNow.', 'stratawp-seo' ) ) );
 		}
 		if ( self::should_skip_environment() ) {
-			wp_send_json_error( array( 'message' => __( 'IndexNow is paused on non-production environments.', 'stratawp-seo' ) ) );
+			wp_send_json_error( array( 'message' => self::skip_message() ) );
 		}
 		$post = get_post( $post_id );
 		if ( ! $post || ! SWPS_Sitemap_Manager::is_post_indexable( $post ) ) {

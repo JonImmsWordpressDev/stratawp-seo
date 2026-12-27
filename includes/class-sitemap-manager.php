@@ -114,6 +114,15 @@ class SWPS_Sitemap_Manager {
 	}
 
 	/**
+	 * Whether the site lets search engines in (Settings > Reading). Matches
+	 * core, which serves no sitemaps when blog_public is off; a missing
+	 * option counts as public.
+	 */
+	public static function is_site_public(): bool {
+		return (bool) get_option( 'blog_public', 1 );
+	}
+
+	/**
 	 * The post type whose first sitemap lists the homepage, or '' when the
 	 * homepage is not listed.
 	 *
@@ -798,6 +807,17 @@ class SWPS_Sitemap_Manager {
 	public function serve_sitemap(): void {
 		// Skip if another SEO plugin is actively handling sitemaps.
 		if ( defined( 'WPSEO_VERSION' ) || defined( 'RANK_MATH_VERSION' ) || defined( 'AIOSEO_VERSION' ) ) {
+			return;
+		}
+
+		// Like core, serve no sitemaps while the site discourages search
+		// engines. Core answers its own sitemap URLs with a 404 then.
+		if ( ! self::is_site_public() ) {
+			if ( '' !== (string) get_query_var( 'swps_sitemap', '' ) ) {
+				status_header( 404 );
+				nocache_headers();
+				exit;
+			}
 			return;
 		}
 

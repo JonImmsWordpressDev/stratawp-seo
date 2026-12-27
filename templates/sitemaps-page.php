@@ -18,6 +18,15 @@ $swps_preview_page = isset( $_GET['swps_preview_page'] ) ? absint( $_GET['swps_p
 <div class="wrap swps-sitemaps-page">
 	<h1><?php esc_html_e( 'Sitemaps', 'stratawp-seo' ); ?></h1>
 
+	<?php if ( ! SWPS_Sitemap_Manager::is_site_public() ) : ?>
+		<div class="notice notice-warning inline">
+			<p>
+				<?php esc_html_e( 'This site discourages search engines from indexing it, so sitemaps, llms.txt and llms-full.txt are not served and IndexNow sends nothing.', 'stratawp-seo' ); ?>
+				<a href="<?php echo esc_url( admin_url( 'options-reading.php' ) ); ?>"><?php esc_html_e( 'Change this in Settings > Reading', 'stratawp-seo' ); ?></a>
+			</p>
+		</div>
+	<?php endif; ?>
+
 	<h2 class="nav-tab-wrapper">
 		<a href="#dashboard" class="nav-tab<?php echo $swps_preview_tab ? '' : ' nav-tab-active'; ?>" data-tab="dashboard"><?php esc_html_e( 'Dashboard', 'stratawp-seo' ); ?></a>
 		<a href="#preview" class="nav-tab<?php echo $swps_preview_tab ? ' nav-tab-active' : ''; ?>" data-tab="preview"><?php esc_html_e( 'Preview', 'stratawp-seo' ); ?></a>
