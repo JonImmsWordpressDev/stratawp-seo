@@ -215,6 +215,67 @@ class SWPS_Search_Console {
 	}
 
 	/**
+	 * Fetch `query` rows past the top 100, for keyword tracking.
+	 *
+	 * Pages through the query dimension (highest clicks first) until every
+	 * wanted query has been seen, the data runs out or $row_limit rows are
+	 * read. Not cached: the keyword sync runs at most daily.
+	 *
+	 * @param int      $days      Days to look back.
+	 * @param string[] $wanted    Lowercase queries to look for; paging stops once all are found.
+	 * @param int      $row_limit Maximum rows to read.
+	 * @return array<string, array<string, mixed>>|WP_Error Rows keyed by lowercase query, or the API error.
+	 */
+	public function get_query_rows( int $days, array $wanted, int $row_limit = 25000 ): array|WP_Error {
+		if ( ! $this->is_connected() ) {
+			return new WP_Error( 'gsc_not_connected', __( 'Not connected to Google Search Console.', 'stratawp-seo' ) );
+		}
+
+		$encoded_property = rawurlencode( $this->get_property() );
+		$start            = gmdate( 'Y-m-d', strtotime( "-{$days} days" ) );
+		$end              = gmdate( 'Y-m-d', strtotime( '-2 days' ) ); // GSC data has 2-day delay.
+		$missing          = array_fill_keys( $wanted, true );
+		$rows             = array();
+		$start_row        = 0;
+
+		while ( $start_row < $row_limit ) {
+			$batch_size = min( 5000, $row_limit - $start_row );
+			$response   = $this->api_request(
+				"/sites/{$encoded_property}/searchAnalytics/query",
+				'POST',
+				array(
+					'startDate'  => $start,
+					'endDate'    => $end,
+					'dimensions' => array( 'query' ),
+					'rowLimit'   => $batch_size,
+					'startRow'   => $start_row,
+				)
+			);
+
+			if ( is_wp_error( $response ) ) {
+				return $response;
+			}
+
+			$batch = $response['rows'] ?? array();
+			foreach ( $batch as $row ) {
+				$query = mb_strtolower( (string) ( $row['keys'][0] ?? '' ), 'UTF-8' );
+				if ( '' !== $query && ! isset( $rows[ $query ] ) ) {
+					$rows[ $query ] = $row;
+					unset( $missing[ $query ] );
+				}
+			}
+
+			$start_row += count( $batch );
+
+			if ( empty( $missing ) || count( $batch ) < $batch_size ) {
+				break;
+			}
+		}
+
+		return $rows;
+	}
+
+	/**
 	 * Fetch query+page two-dimension rows with startRow pagination.
 	 *
 	 * Each row: {keys: [query, page], clicks, impressions, ctr, position}.
