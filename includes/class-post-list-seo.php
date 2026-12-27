@@ -141,8 +141,27 @@ class SWPS_Post_List_SEO {
 		}
 
 		if ( 'swps_seo_score' === $query->get( 'orderby' ) ) {
-			$query->set( 'meta_key', '_swps_seo_score_value' );
-			$query->set( 'orderby', 'meta_value_num' );
+			// A plain meta_key sort inner-joins the key and drops every unscored post.
+			// The NOT EXISTS clause left-joins it, so its value is the score or NULL;
+			// NULL sorts first ascending and last descending.
+			$meta_query = $query->get( 'meta_query' );
+			if ( ! is_array( $meta_query ) ) {
+				$meta_query = array();
+			}
+			$meta_query['swps_seo_score'] = array(
+				'relation'             => 'OR',
+				'swps_seo_score_value' => array(
+					'key'     => '_swps_seo_score_value',
+					'compare' => 'NOT EXISTS',
+					'type'    => 'NUMERIC',
+				),
+				array(
+					'key'     => '_swps_seo_score_value',
+					'compare' => 'EXISTS',
+				),
+			);
+			$query->set( 'meta_query', $meta_query );
+			$query->set( 'orderby', array( 'swps_seo_score_value' => 'ASC' === strtoupper( (string) $query->get( 'order' ) ) ? 'ASC' : 'DESC' ) );
 		}
 	}
 
