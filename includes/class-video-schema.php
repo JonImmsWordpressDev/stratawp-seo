@@ -79,7 +79,7 @@ class SWPS_Video_Schema {
 		}
 
 		if ( 'vimeo.com' === $host ) {
-			$segments = array_values( array_filter( explode( '/', $path ), 'strlen' ) );
+			$segments = array_values( array_filter( explode( '/', $path ), static fn( string $segment ): bool => '' !== $segment ) );
 			foreach ( $segments as $i => $segment ) {
 				if ( ! ctype_digit( $segment ) ) {
 					continue;

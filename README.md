@@ -164,6 +164,7 @@ This is the part Yoast doesn't have: a full pipeline for getting your content **
 - **Unified `@graph`** — Organization, WebSite, WebPage, Article, BreadcrumbList, Person, and ProfilePage emitted as one interlinked JSON-LD block with stable `@id`s
 - **Author E-E-A-T entities** — per-user profile fields (job title, credentials, sameAs links) feed Person schema and a ProfilePage on author archives
 - **Schema validation audit module** — samples live pages and checks required fields, orphaned `@id` references, and date consistency
+- **VideoObject** for embedded YouTube and Vimeo videos (up to 3 per page), linked from the Article or WebPage node
 - **FAQPage + ItemList** from generated content, **LocalBusiness** via Local SEO, **HowTo/Recipe/Product/Review** via AEO
 - **Conflict detection** — defers automatically when Yoast / RankMath / AIOSEO is active
 
@@ -1119,6 +1120,8 @@ add_filter( 'swps_schema_article', function( array $schema, int $post_id ): arra
 **`swps_faq_schema`** — Modify FAQ JSON-LD.
 
 **`swps_takeaways_schema`** — Modify Key Takeaways ItemList JSON-LD.
+
+**`swps_video_schema`** - Modify or drop the VideoObject nodes for a page's embedded YouTube and Vimeo videos (receives the nodes and the post ID; return an empty array for none).
 
 #### SEO Audit
 

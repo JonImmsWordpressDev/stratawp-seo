@@ -54,9 +54,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 class SWPS_Schema {
 
 	/**
-	 * `@id` references to this page's VideoObject nodes.
+	 * References to this page's VideoObject nodes, by their ids.
 	 *
-	 * @var array<int,array{@id:string}>
+	 * @var array<int,array<string,string>>
 	 */
 	private array $video_refs = array();
 
@@ -657,7 +657,7 @@ class SWPS_Schema {
 			return array();
 		}
 
-		$robots = apply_filters( 'wp_robots', array() );
+		$robots = apply_filters( 'wp_robots', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core hook.
 		if ( is_array( $robots ) && ! empty( $robots['noindex'] ) ) {
 			return array();
 		}
@@ -697,8 +697,8 @@ class SWPS_Schema {
 		/**
 		 * Filter the VideoObject nodes for a page's embedded videos.
 		 *
-		 * Return an empty array to print none. Each node needs an @type and an
-		 * @id; nodes without them are dropped.
+		 * Return an empty array to print none. A node without a type or an id
+		 * is dropped.
 		 *
 		 * @param array[] $nodes   VideoObject nodes, in page order.
 		 * @param int     $post_id Post ID.
