@@ -778,6 +778,7 @@ class SWPS_Content_Scorer {
 			$word_count               = SWPS_Word_Count::count( $plain_text );
 			$checks['content_length'] = array(
 				'pass'  => $word_count >= $min_words,
+				/* translators: %d: minimum number of words. */
 				'label' => sprintf( __( 'Content length (min %d words)', 'stratawp-seo' ), $min_words ),
 				'value' => sprintf( '%s words', number_format_i18n( $word_count ) ),
 			);
