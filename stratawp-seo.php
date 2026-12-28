@@ -607,9 +607,10 @@ final class StrataWP_SEO {
 		$this->dashboard   = new SWPS_Dashboard();
 		$this->migration   = new SWPS_Migration();
 
-		// GitHub release-based updater (admin only), and only for copies that
-		// actually came from a GitHub release — see github_updates_enabled().
-		if ( is_admin() && self::github_updates_enabled() ) {
+		// GitHub release-based updater, only for copies that actually came from
+		// a GitHub release — see github_updates_enabled(). Not limited to
+		// is_admin(): WordPress checks for and installs auto-updates from cron.
+		if ( self::github_updates_enabled() ) {
 			new SWPS_GitHub_Updater( __FILE__, SWPS_VERSION );
 		}
 
