@@ -558,7 +558,6 @@
 <violation file="includes/class-content-scorer.php" sniff="Squiz.Commenting.ClassComment.Missing" signature="248f5dd4ccc070af90409af6da0b9f4219f470ab"/>
 <violation file="includes/class-content-scorer.php" sniff="Squiz.Operators.IncrementDecrementUsage.Found" signature="e130a2046d70d37d11fe5bbb5728cc6371244ef1"/>
 <violation file="includes/class-content-scorer.php" sniff="Squiz.PHP.DisallowSizeFunctionsInLoops.Found" signature="f36bad5c7d953564957522dc801582f21239fc01"/>
-<violation file="includes/class-content-scorer.php" sniff="WordPress.WP.I18n.MissingTranslatorsComment" signature="dc0bdc1b1541065fbda49c011ae129446a2290c7"/>
 <violation file="includes/class-cost-tracker.php" sniff="Squiz.Commenting.ClassComment.Missing" signature="0c36cfdabd3eee14b45ce9d2bd02572cea4d9931"/>
 <violation file="includes/class-cost-tracker.php" sniff="WordPress.DB.DirectDatabaseQuery.DirectQuery" signature="fcd9d3b37fa1f86c0e1fa10699fd6a492cc99921"/>
 <violation file="includes/class-cost-tracker.php" sniff="WordPress.DB.DirectDatabaseQuery.NoCaching" signature="fcd9d3b37fa1f86c0e1fa10699fd6a492cc99921"/>

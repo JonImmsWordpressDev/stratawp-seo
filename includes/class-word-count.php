@@ -34,4 +34,20 @@ class SWPS_Word_Count {
 		// Invalid UTF-8 makes the pattern fail; fall back to the old count.
 		return false === $count ? str_word_count( $text ) : $count;
 	}
+
+	/**
+	 * Whether a locale's text separates words with spaces.
+	 *
+	 * Japanese, Chinese, Korean and Thai text has no spaces between words, so
+	 * count() returns about one word per clause, and word-based checks (keyword
+	 * density, sentence length, minimum word count) give wrong results there.
+	 * The editor sidebar (and its JS twin in src/editor/analysis/checks.js) and
+	 * the content scorer both skip those checks when this returns false.
+	 *
+	 * @param string $locale A WordPress locale such as en_US or ja.
+	 * @return bool
+	 */
+	public static function is_word_based( string $locale ): bool {
+		return ! preg_match( '/^(ja|zh|ko|th)/i', $locale );
+	}
 }
