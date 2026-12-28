@@ -464,6 +464,7 @@ class SWPS_Migration {
 			foreach ( $titles as $key => $val ) {
 				if ( 0 === strpos( $key, 'noindex-' ) ) {
 					$rest = substr( $key, strlen( 'noindex-' ) );
+					// Author and date archives map through archive_noindex_values().
 					if ( 'author-wpseo' === $rest || 'archive-wpseo' === $rest ) {
 						continue;
 					}
@@ -475,6 +476,8 @@ class SWPS_Migration {
 					}
 				}
 			}
+
+			$out = array_merge( $out, self::archive_noindex_values( $titles, 'yoast' ) );
 
 			$attachment_pages = self::attachment_pages_value( $titles, 'yoast' );
 			if ( '' !== $attachment_pages ) {
@@ -520,11 +523,55 @@ class SWPS_Migration {
 				}
 			}
 
+			$out = array_merge( $out, self::archive_noindex_values( $titles, 'rank_math' ) );
+
 			$general          = get_option( 'rank-math-options-general', array() );
 			$attachment_pages = self::attachment_pages_value( is_array( $general ) ? $general : array(), 'rank_math' );
 			if ( '' !== $attachment_pages ) {
 				$out['swps_attachment_pages'] = $attachment_pages;
 			}
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Map the source plugin's author and date archive noindex settings onto
+	 * swps_noindex_author and swps_noindex_date.
+	 *
+	 * Yoast: "noindex-author-wpseo" and "noindex-archive-wpseo" in wpseo_titles.
+	 * Rank Math (rank-math-options-titles): "author_robots" counts only while
+	 * "author_custom_robots" is on, and date archives are noindexed by
+	 * "date_archive_robots" or by "disable_date_archives", as Rank Math itself does.
+	 *
+	 * @param array  $titles The source plugin's titles option array.
+	 * @param string $source 'yoast' or 'rank_math'.
+	 * @return array<string,int> Only the options the source has a setting for.
+	 */
+	public static function archive_noindex_values( array $titles, string $source ): array {
+		$out = array();
+
+		if ( 'yoast' === $source ) {
+			if ( array_key_exists( 'noindex-author-wpseo', $titles ) ) {
+				$out['swps_noindex_author'] = ! empty( $titles['noindex-author-wpseo'] ) ? 1 : 0;
+			}
+			if ( array_key_exists( 'noindex-archive-wpseo', $titles ) ) {
+				$out['swps_noindex_date'] = ! empty( $titles['noindex-archive-wpseo'] ) ? 1 : 0;
+			}
+			return $out;
+		}
+
+		$has_noindex = static function ( $robots ): bool {
+			return is_array( $robots ) && in_array( 'noindex', $robots, true );
+		};
+
+		if ( array_key_exists( 'author_custom_robots', $titles ) || array_key_exists( 'author_robots', $titles ) ) {
+			$custom                     = 'on' === ( $titles['author_custom_robots'] ?? '' );
+			$out['swps_noindex_author'] = ( $custom && $has_noindex( $titles['author_robots'] ?? null ) ) ? 1 : 0;
+		}
+		if ( array_key_exists( 'date_archive_robots', $titles ) || array_key_exists( 'disable_date_archives', $titles ) ) {
+			$disabled                 = 'on' === ( $titles['disable_date_archives'] ?? '' );
+			$out['swps_noindex_date'] = ( $disabled || $has_noindex( $titles['date_archive_robots'] ?? null ) ) ? 1 : 0;
 		}
 
 		return $out;
