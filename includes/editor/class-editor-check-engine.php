@@ -220,7 +220,7 @@ class SWPS_Editor_Check_Engine {
 			'title'      => '' !== trim( $in['meta_title'] ) ? $in['meta_title'] : $in['title'],
 			'text'       => $text,
 			'word_count' => count( SWPS_Editor_Text::words( $text ) ),
-			'wordbased'  => ! preg_match( '/^(ja|zh|ko|th)/i', $in['lang'] ),
+			'wordbased'  => SWPS_Word_Count::is_word_based( $in['lang'] ),
 			'english'    => (bool) preg_match( '/^en/i', $in['lang'] ),
 			'paragraphs' => SWPS_Editor_Text::paragraphs( $html ),
 			'headings'   => SWPS_Editor_Text::headings( $html ),

@@ -76,16 +76,6 @@ parameters:
 			path: includes/class-cli.php
 
 		-
-			message: "#^Comparison operation \"\\>\" between 14 and 0 is always true\\.$#"
-			count: 1
-			path: includes/class-content-scorer.php
-
-		-
-			message: "#^Else branch is unreachable because ternary operator condition is always true\\.$#"
-			count: 1
-			path: includes/class-content-scorer.php
-
-		-
 			message: "#^Method SWPS_Generator\\:\\:convert_to_blocks\\(\\) is unused\\.$#"
 			count: 1
 			path: includes/class-generator.php

@@ -54,16 +54,21 @@ class SWPS_Content_Scorer {
 
 		$recommendations = array();
 		$plain_text      = wp_strip_all_tags( $content_html );
+		$word_based      = SWPS_Word_Count::is_word_based( get_locale() );
 
 		$details = array(
-			'keyword_density'   => $this->analyze_keyword_density( $plain_text, $focus_keyword, $secondary_keywords, $recommendations ),
-			'readability'       => $this->analyze_readability( $plain_text, $recommendations ),
+			'keyword_density'   => $this->analyze_keyword_density( $plain_text, $focus_keyword, $secondary_keywords, $recommendations, $word_based ),
+			'readability'       => $word_based ? $this->analyze_readability( $plain_text, $recommendations ) : null,
 			'heading_structure' => $this->analyze_heading_structure( $content_html, $focus_keyword, $recommendations ),
 			'meta_quality'      => $this->analyze_meta_quality( $title, $meta_description, $focus_keyword, $recommendations ),
 			'internal_links'    => $this->analyze_internal_links( $content_html, $recommendations ),
-			'content_depth'     => $this->analyze_content_depth( $plain_text, $content_html, $estimated_words, $recommendations ),
+			'content_depth'     => $this->analyze_content_depth( $plain_text, $content_html, $estimated_words, $recommendations, $word_based ),
 			'engagement'        => $this->analyze_engagement( $content_html, $plain_text, $recommendations ),
 		);
+
+		// Readability is all word and sentence counts, so it is left out of
+		// the score (and the details) for languages written without spaces.
+		$details = array_filter( $details, 'is_int' );
 
 		$weighted_sum = 0;
 		$weight_total = 0;
@@ -94,9 +99,11 @@ class SWPS_Content_Scorer {
 	 * @param string   $focus_keyword      The primary focus keyword.
 	 * @param array    $secondary_keywords List of secondary keywords.
 	 * @param string[] $recs               Recommendations array (passed by reference).
+	 * @param bool     $word_based         False for languages written without spaces, where
+	 *                                     the density (hits per word) is meaningless and is skipped.
 	 * @return int Score 0-100.
 	 */
-	private function analyze_keyword_density( string $plain_text, string $focus_keyword, array $secondary_keywords, array &$recs ): int {
+	private function analyze_keyword_density( string $plain_text, string $focus_keyword, array $secondary_keywords, array &$recs, bool $word_based = true ): int {
 		if ( empty( $focus_keyword ) ) {
 			$recs[] = 'No focus keyword provided. Set a focus keyword for better SEO targeting.';
 			return 0;
@@ -117,14 +124,14 @@ class SWPS_Content_Scorer {
 
 		$score = 100;
 
-		if ( $density < 0.5 ) {
+		if ( $word_based && $density < 0.5 ) {
 			$penalty = (int) ( ( 0.5 - $density ) * 100 );
 			$score  -= min( $penalty, 50 );
 			$recs[]  = sprintf(
 				'Focus keyword density is too low (%.1f%%). Aim for 0.5%%-3%% density.',
 				$density
 			);
-		} elseif ( $density > 3.0 ) {
+		} elseif ( $word_based && $density > 3.0 ) {
 			$penalty = (int) ( ( $density - 3.0 ) * 20 );
 			$score  -= min( $penalty, 50 );
 			$recs[]  = sprintf(
@@ -488,9 +495,11 @@ class SWPS_Content_Scorer {
 	 * @param string   $content_html    The HTML content.
 	 * @param int      $estimated_words Word count reported by the AI.
 	 * @param string[] $recs            Recommendations array (passed by reference).
+	 * @param bool     $word_based      False for languages written without spaces, where the
+	 *                                  word count is meaningless and the minimum is not checked.
 	 * @return int Score 0-100.
 	 */
-	private function analyze_content_depth( string $plain_text, string $content_html, int $estimated_words, array &$recs ): int {
+	private function analyze_content_depth( string $plain_text, string $content_html, int $estimated_words, array &$recs, bool $word_based = true ): int {
 		$min_words  = (int) get_option( 'swps_word_count_min', 1200 );
 		$word_count = SWPS_Word_Count::count( $plain_text );
 
@@ -502,7 +511,7 @@ class SWPS_Content_Scorer {
 		$score = 100;
 
 		// Check word count against minimum.
-		if ( $word_count < $min_words ) {
+		if ( $word_based && $word_count < $min_words ) {
 			$ratio   = ( $min_words > 0 ) ? $word_count / $min_words : 0;
 			$penalty = (int) ( ( 1 - $ratio ) * 50 );
 			$score  -= $penalty;
@@ -762,13 +771,17 @@ class SWPS_Content_Scorer {
 			'label' => __( 'Keyword in an H2 heading', 'stratawp-seo' ),
 		);
 
-		// Check 8: Content length.
-		$word_count               = SWPS_Word_Count::count( $plain_text );
-		$checks['content_length'] = array(
-			'pass'  => $word_count >= $min_words,
-			'label' => sprintf( __( 'Content length (min %d words)', 'stratawp-seo' ), $min_words ),
-			'value' => sprintf( '%s words', number_format_i18n( $word_count ) ),
-		);
+		// Check 8: Content length. Word counts mean nothing in languages written
+		// without spaces, so there this check and readability (14) are left out.
+		$word_based = SWPS_Word_Count::is_word_based( get_locale() );
+		if ( $word_based ) {
+			$word_count               = SWPS_Word_Count::count( $plain_text );
+			$checks['content_length'] = array(
+				'pass'  => $word_count >= $min_words,
+				'label' => sprintf( __( 'Content length (min %d words)', 'stratawp-seo' ), $min_words ),
+				'value' => sprintf( '%s words', number_format_i18n( $word_count ) ),
+			);
+		}
 
 		// Check 9: Internal links present.
 		$site_url        = home_url();
@@ -841,7 +854,7 @@ class SWPS_Content_Scorer {
 		// Check 14: Readability (Flesch-Kincaid grade 6-10).
 		$readability_pass = false;
 		$grade_value      = '';
-		if ( SWPS_Word_Count::count( $plain_text ) >= 10 ) {
+		if ( $word_based && SWPS_Word_Count::count( $plain_text ) >= 10 ) {
 			$recs              = array();
 			$readability_score = $this->analyze_readability( $plain_text, $recs );
 			$sentences         = preg_split( '/[.!?]+/', $plain_text, -1, PREG_SPLIT_NO_EMPTY );
@@ -852,11 +865,13 @@ class SWPS_Content_Scorer {
 			$readability_pass  = ( $grade >= 6 && $grade <= 10 );
 			$grade_value       = sprintf( 'Grade %.0f', $grade );
 		}
-		$checks['readability'] = array(
-			'pass'  => $readability_pass,
-			'label' => __( 'Readability score OK', 'stratawp-seo' ),
-			'value' => $grade_value,
-		);
+		if ( $word_based ) {
+			$checks['readability'] = array(
+				'pass'  => $readability_pass,
+				'label' => __( 'Readability score OK', 'stratawp-seo' ),
+				'value' => $grade_value,
+			);
+		}
 
 		// Calculate score: each check worth equal weight.
 		$passed = 0;
@@ -865,8 +880,7 @@ class SWPS_Content_Scorer {
 				++$passed;
 			}
 		}
-		$total_checks = count( $checks );
-		$score        = ( $total_checks > 0 ) ? (int) round( ( $passed / $total_checks ) * 100 ) : 0;
+		$score = (int) round( ( $passed / count( $checks ) ) * 100 );
 
 		// Determine status.
 		if ( $score >= 80 ) {

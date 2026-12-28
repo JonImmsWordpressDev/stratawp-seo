@@ -18,6 +18,7 @@ if ( ! function_exists( '__' ) ) {
 	}
 }
 
+require_once __DIR__ . '/../includes/class-word-count.php';
 require_once __DIR__ . '/../includes/editor/class-editor-text.php';
 require_once __DIR__ . '/../includes/editor/class-editor-check-registry.php';
 require_once __DIR__ . '/../includes/editor/class-editor-check-engine.php';
