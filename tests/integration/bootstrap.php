@@ -28,6 +28,10 @@ tests_add_filter(
 	}
 );
 
+// Behave like a copy installed from a GitHub release zip (which carries the
+// .github-release marker), so the self-updater wiring is covered too.
+tests_add_filter( 'swps_github_updater_enabled', '__return_true' );
+
 // Create the plugin's tables once, the way activation does on a real site.
 tests_add_filter(
 	'plugins_loaded',

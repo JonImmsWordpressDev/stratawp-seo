@@ -85,7 +85,11 @@ class SWPS_GitHub_Updater {
 			'compatibility' => new stdClass(),
 		);
 
-		if ( version_compare( $remote_version, $this->current_version, '>' ) ) {
+		// Prefer the version WordPress read from disk: right after a background
+		// update this process still runs the old code and its old version.
+		$installed_version = $transient->checked[ $this->plugin_basename ] ?? $this->current_version;
+
+		if ( version_compare( $remote_version, $installed_version, '>' ) ) {
 			$transient->response[ $this->plugin_basename ] = $item;
 			unset( $transient->no_update[ $this->plugin_basename ] );
 		} else {
