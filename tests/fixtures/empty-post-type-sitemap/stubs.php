@@ -11,6 +11,14 @@
  * @package StrataWP_SEO
  */
 
+// No post type has an archive in these tests (issue #390 is covered by
+// SitemapPostTypeArchiveTest).
+if ( ! function_exists( 'get_post_type_object' ) ) {
+	function get_post_type_object( $post_type ) {
+		return null;
+	}
+}
+
 if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', '/tmp/' );
 }
