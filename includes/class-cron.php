@@ -13,6 +13,20 @@ class SWPS_Cron {
 
 	private const HOOK = 'swps_generate_scheduled_post';
 
+	/**
+	 * Frequencies that run several times a week, as day offsets from the
+	 * chosen Day. Each run books the next slot as a single event, so every
+	 * run lands on a fixed weekday at the chosen Time. Their old interval
+	 * schedules stay registered in add_custom_schedules() so events from
+	 * older versions can still be read and replaced by maybe_repair_schedule().
+	 */
+	private const SLOT_OFFSETS = array(
+		'twice_weekly' => array( 0, 3 ),
+		'three_weekly' => array( 0, 2, 4 ),
+	);
+
+	private const DAYS = array( 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday' );
+
 	private SWPS_Generator $generator;
 	private ?SWPS_Topic_Queue $queue;
 
@@ -20,6 +34,7 @@ class SWPS_Cron {
 		$this->generator = $generator;
 		$this->queue     = $queue;
 
+		add_action( 'init', array( __CLASS__, 'maybe_repair_schedule' ) );
 		add_action( self::HOOK, array( $this, 'run_scheduled_generation' ) );
 		add_filter( 'cron_schedules', array( $this, 'add_custom_schedules' ) );
 	}
@@ -59,6 +74,11 @@ class SWPS_Cron {
 
 		if ( ! $enabled ) {
 			return;
+		}
+
+		// Book the next slot before generating, so a failed run cannot end the chain.
+		if ( self::is_slot_frequency( (string) get_option( 'swps_cron_frequency', 'weekly' ) ) ) {
+			self::schedule();
 		}
 
 		$posts_per_run = (int) get_option( 'swps_cron_posts_per_run', 1 );
@@ -147,17 +167,21 @@ class SWPS_Cron {
 	public static function schedule(): void {
 		self::unschedule();
 
-		$frequency = get_option( 'swps_cron_frequency', 'weekly' );
-		$day       = get_option( 'swps_cron_day', 'monday' );
-		$time      = get_option( 'swps_cron_time', '09:00' );
+		$frequency = (string) get_option( 'swps_cron_frequency', 'weekly' );
+		$day       = (string) get_option( 'swps_cron_day', 'monday' );
+		$time      = (string) get_option( 'swps_cron_time', '09:00' );
+
+		if ( self::is_slot_frequency( $frequency ) ) {
+			$now = new DateTimeImmutable( 'now', wp_timezone() );
+			wp_schedule_single_event( self::next_slot( $frequency, $day, $time, $now ), self::HOOK );
+			return;
+		}
 
 		$recurrence_map = array(
-			'daily'        => 'daily',
-			'twice_weekly' => 'swps_twice_weekly',
-			'three_weekly' => 'swps_three_weekly',
-			'weekly'       => 'weekly',
-			'biweekly'     => 'swps_biweekly',
-			'monthly'      => 'swps_monthly',
+			'daily'    => 'daily',
+			'weekly'   => 'weekly',
+			'biweekly' => 'swps_biweekly',
+			'monthly'  => 'swps_monthly',
 		);
 
 		$recurrence = $recurrence_map[ $frequency ] ?? 'weekly';
@@ -175,6 +199,73 @@ class SWPS_Cron {
 			wp_unschedule_event( $timestamp, self::HOOK );
 		}
 		wp_unschedule_hook( self::HOOK );
+	}
+
+	/**
+	 * Reschedule a twice or three times weekly event that is missing, or
+	 * still on the old fixed-interval schedule that drifted off the chosen time.
+	 */
+	public static function maybe_repair_schedule(): void {
+		if ( ! get_option( 'swps_cron_enabled', false ) ) {
+			return;
+		}
+
+		if ( ! self::is_slot_frequency( (string) get_option( 'swps_cron_frequency', 'weekly' ) ) ) {
+			return;
+		}
+
+		$event = wp_get_scheduled_event( self::HOOK );
+		if ( ! $event || false !== $event->schedule ) {
+			self::schedule();
+		}
+	}
+
+	/**
+	 * Whether a frequency runs on weekday slots (twice or three times weekly).
+	 *
+	 * @param string $frequency Value of the swps_cron_frequency option.
+	 */
+	public static function is_slot_frequency( string $frequency ): bool {
+		return isset( self::SLOT_OFFSETS[ $frequency ] );
+	}
+
+	/**
+	 * The first slot after $now for a twice or three times weekly frequency.
+	 *
+	 * Slots are the chosen Day plus the frequency's day offsets (Monday gives
+	 * Mon/Thu or Mon/Wed/Fri), at the chosen Time in $now's timezone, so
+	 * they keep the wall-clock time across DST changes.
+	 *
+	 * @param string            $frequency 'twice_weekly' or 'three_weekly'.
+	 * @param string            $day       Lowercase English weekday; unknown values mean Monday.
+	 * @param string            $time      'HH:MM'.
+	 * @param DateTimeImmutable $now       Current time in the site timezone.
+	 * @return int Unix timestamp.
+	 */
+	public static function next_slot( string $frequency, string $day, string $time, DateTimeImmutable $now ): int {
+		$offsets = self::SLOT_OFFSETS[ $frequency ] ?? array( 0 );
+		$start   = array_search( strtolower( $day ), self::DAYS, true );
+		$start   = false === $start ? 0 : $start;
+
+		$weekdays = array();
+		foreach ( $offsets as $offset ) {
+			$weekdays[] = ( $start + $offset ) % 7;
+		}
+
+		$parts  = explode( ':', $time );
+		$hour   = (int) $parts[0];
+		$minute = (int) ( $parts[1] ?? 0 );
+
+		for ( $i = 0; $i <= 7; $i++ ) {
+			$candidate = $now->modify( "+{$i} day" )->setTime( $hour, $minute, 0 );
+			$weekday   = (int) $candidate->format( 'N' ) - 1;
+			if ( $candidate > $now && in_array( $weekday, $weekdays, true ) ) {
+				return $candidate->getTimestamp();
+			}
+		}
+
+		// Unreachable: every slot recurs within eight days.
+		return $now->getTimestamp() + WEEK_IN_SECONDS;
 	}
 
 	/**
