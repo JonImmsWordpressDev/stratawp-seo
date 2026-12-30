@@ -123,6 +123,6 @@ foreach ( $swps_tables as $swps_table ) {
 $wpdb->query( "DELETE FROM {$wpdb->termmeta} WHERE meta_key LIKE '\_swps\_%'" );
 
 // 9. Remove user meta.
-$wpdb->query( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE '\_swps\_%'" );
+$wpdb->query( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE '\_swps\_%'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 // The author profile keys (SWPS_Author_Profile) have no leading underscore.
 $wpdb->query( "DELETE FROM {$wpdb->usermeta} WHERE meta_key IN ( 'swps_sameas', 'swps_job_title', 'swps_credentials' )" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
