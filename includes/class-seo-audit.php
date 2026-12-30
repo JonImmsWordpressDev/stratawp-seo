@@ -15,6 +15,8 @@ class SWPS_SEO_Audit {
 	private const LAST_RUN_OPTION = 'swps_audit_last_run';
 	private const CRON_HOOK       = 'swps_audit_cron';
 
+	public const OPTION_SCHEDULE = 'swps_audit_cron_schedule';
+
 	/**
 	 * Default weights per module ID for overall score.
 	 */
@@ -36,6 +38,13 @@ class SWPS_SEO_Audit {
 		add_action( 'init', array( $this, 'register_default_modules' ), 20 );
 		add_action( self::CRON_HOOK, array( $this, 'run_all' ) );
 		add_filter( 'cron_schedules', array( $this, 'register_custom_schedules' ) );
+
+		// Reschedule when the Audit Schedule setting changes.
+		add_action( 'update_option_' . self::OPTION_SCHEDULE, array( __CLASS__, 'schedule_cron' ), 10, 0 );
+		add_action( 'add_option_' . self::OPTION_SCHEDULE, array( __CLASS__, 'schedule_cron' ), 10, 0 );
+
+		// Repair a missing event, or one left on an older schedule.
+		add_action( 'init', array( __CLASS__, 'maybe_schedule_cron' ) );
 	}
 
 	/**
@@ -214,18 +223,34 @@ class SWPS_SEO_Audit {
 	public static function schedule_cron(): void {
 		self::unschedule_cron();
 
-		$schedule = get_option( 'swps_audit_cron_schedule', 'weekly' );
+		$next_run = time() + DAY_IN_SECONDS; // Start tomorrow.
 
-		$recurrence_map = array(
+		wp_schedule_event( $next_run, self::recurrence(), self::CRON_HOOK );
+	}
+
+	/**
+	 * WP-Cron recurrence for the Audit Schedule setting.
+	 *
+	 * @param string|null $schedule Setting value; null reads the saved option.
+	 */
+	public static function recurrence( ?string $schedule = null ): string {
+		$schedule ??= (string) get_option( self::OPTION_SCHEDULE, 'weekly' );
+		$map        = array(
 			'daily'   => 'daily',
 			'weekly'  => 'weekly',
 			'monthly' => 'swps_monthly',
 		);
+		return $map[ $schedule ] ?? 'weekly';
+	}
 
-		$recurrence = $recurrence_map[ $schedule ] ?? 'weekly';
-		$next_run   = time() + DAY_IN_SECONDS; // Start tomorrow.
-
-		wp_schedule_event( $next_run, $recurrence, self::CRON_HOOK );
+	/**
+	 * Schedule the audit when it is missing or runs on a different schedule than the setting.
+	 */
+	public static function maybe_schedule_cron(): void {
+		$event = wp_get_scheduled_event( self::CRON_HOOK );
+		if ( ! $event || self::recurrence() !== $event->schedule ) {
+			self::schedule_cron();
+		}
 	}
 
 	/**
