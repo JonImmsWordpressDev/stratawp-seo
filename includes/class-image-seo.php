@@ -95,7 +95,9 @@ class SWPS_Image_SEO {
 					'fixing'    => __( 'Generating alt text...', 'stratawp-seo' ),
 					'done'      => __( 'Done.', 'stratawp-seo' ),
 					'failed'    => __( 'Request failed.', 'stratawp-seo' ),
+					/* translators: %d: number of images that got alt text (always 1). */
 					'fixedOne'  => __( 'Fixed %d image.', 'stratawp-seo' ),
+					/* translators: %d: number of images that got alt text. */
 					'fixedMany' => __( 'Fixed %d images.', 'stratawp-seo' ),
 					/* translators: %d: number of images that got no alt text. */
 					'skipped'   => __( '%d could not be fixed: add their alt text by hand.', 'stratawp-seo' ),
