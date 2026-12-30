@@ -4,7 +4,7 @@ Tags: seo, ai, content generation, schema, aeo
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 4.37.0
+Stable tag: 4.38.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -438,6 +438,102 @@ No. One AI provider key (Anthropic, OpenAI, Google, or xAI) unlocks everything A
 By default, nothing is lost: uninstalling only clears scheduled tasks and caches, so your settings, analytics, keywords, redirects, backlinks, topics, and voice profiles all survive a delete + reinstall. For a true clean removal, enable Remove Data on Uninstall under Settings → Advanced before deleting — then everything the plugin ever stored is permanently wiped.
 
 == Changelog ==
+
+= 4.38.3 =
+* Fixed: Redirects now keep the visitor's query string, so utm tags and ad click ids (gclid, fbclid) survive a redirect.
+* Fixed: "Remove Data on Uninstall" now also deletes each author's social profiles, job title and credentials.
+* Fixed: Password-protected posts no longer print their FAQ and Key Takeaways structured data in the page head.
+* Fixed: The 404 monitor now logs hits with very long URLs or referrers (such as Facebook and ad tracking links) and long URLs that start the same way, instead of silently dropping them.
+
+= 4.38.2 =
+* Fixed: Automatic updates now work for copies installed from GitHub. Before, sites with auto-updates turned on only saw new versions while someone was in wp-admin. Update to this version by hand once; later versions can install on their own.
+
+= 4.38.1 =
+* Fixed: The SEO score no longer penalises Japanese, Chinese, Korean and Thai posts for keyword density, sentence length, readability grade or word count, which cannot be measured in text written without spaces.
+* Fixed: Migrating from Yoast or Rank Math now keeps author and date archives noindexed when they were hidden in the old plugin.
+* Fixed: A post title, excerpt or category name containing `</script>` no longer breaks the page's structured data or lets markup into the page head.
+* Fixed: IndexNow now submits a post, category or tag when you remove its noindex, its sitemap exclusion or a canonical that pointed elsewhere.
+* Fixed: Average time on page and scroll depth on the Analytics page are now weighted by views, so days older than a week and pages with few visits no longer skew the averages.
+* Fixed: Changing the Keyword Sync Frequency setting now reschedules keyword syncing, and the Monthly option works (before, it stopped keyword positions from updating).
+* Fixed: Keyword tracking now records positions, clicks and impressions for tracked keywords outside the site's top 100 Search Console queries, and keeps the last good data when Search Console cannot be reached.
+
+= 4.38.0 =
+* Fixed: Renaming a category or tag's slug, or moving it under another parent, now adds a 301 from its old archive URL (and its child categories' old URLs), and tells IndexNow about the old URL.
+* Fixed: IndexNow now tells search engines about a post's old URL when its slug changes, and about a category or tag's URL when it is deleted.
+* Fixed: Local SEO now warns when a weekday has only an opening or only a closing time, instead of leaving that day out of the schema without a notice.
+* Fixed: Video schema for a Vimeo showcase or album link now names the right video, and showcase, album and live event pages no longer publish a VideoObject for the wrong video.
+* Fixed: Local SEO: coordinates pasted from Google Maps into the Latitude or Longitude field now fill both fields instead of being dropped, and coordinates out of range are no longer published in the schema. A warning says which field was not saved.
+* Fixed: Local SEO special hours no longer drop a new holiday or closure once 30 rows are stored: rows that ended more than 30 days ago are removed on save, upcoming rows are kept first, and a notice says if any upcoming rows could not be saved.
+* Fixed: Local SEO opening hours can now be set to "Open 24 hours"; a day entered as 00:00 to 00:00 or ending at 24:00 is published as open all day (00:00 to 23:59) instead of closed or missing.
+* Fixed: While Settings > Reading discourages search engines, the plugin no longer sends URLs to IndexNow or serves sitemaps, llms.txt and llms-full.txt.
+* Fixed: The sitemap no longer lists a homepage you set to noindex, and a latest-posts homepage stays in the sitemap when Pages are hidden.
+* Improved: 410 Gone redirects now show your theme's 404 page (with its menu and search) instead of a bare unstyled page, and the message is translatable. Search engines still get the 410 status.
+* Added: VideoObject schema for posts and pages that embed a YouTube or Vimeo video, so they can appear in Google video results. Developers can change or remove it with the `swps_video_schema` filter.
+* Fixed: "Remove WP Generator Tag" now also hides the WordPress version in RSS and Atom feeds, and "Remove Emoji Scripts & Styles" now also stops emoji images from s.w.org in feeds, site emails and embeds.
+* Fixed: The posts list "Refresh" SEO score now only works on posts the user can edit, so Contributors and Authors can no longer rescore, or read the score checks of, other people's or private posts.
+* Fixed: Sorting the posts list by SEO score no longer hides posts that have no score yet, including posts edited since they were last scored.
+* Fixed: Image SEO's lazy-loading no longer lazy-loads the first images in a post that WordPress keeps eager because they are likely above the fold.
+* Fixed: Auto alt text now describes each image from its title or file name instead of giving every image in a post the post's title.
+* Added: Twitter Cards now include twitter:site and twitter:creator, taken from the X profiles already listed in the site's social profiles and each author's profile.
+* Added: Search Appearance setting to redirect attachment pages to the file or the parent post, carried over from Yoast and Rank Math when migrating.
+* Fixed: On a site whose homepage shows the latest posts, the homepage meta description now uses the Search Appearance homepage template instead of the description of a page that used to be the Blog page, and redirects to that page are no longer refused as a blog index.
+* Added: Local SEO opening hours take a second range per day, so split hours (for example a lunch break) show correctly in the LocalBusiness schema.
+* Fixed: Moving a page under another parent, or renaming a parent page, now adds 301 redirects for the page and all its published child pages, so their old URLs no longer 404.
+* Added: Local SEO special hours for holidays and one-off closures, published as specialOpeningHoursSpecification in the LocalBusiness schema until the date has passed.
+* Added: Open Graph output now includes og:locale, article published and modified times on posts, and alt text for the share image (og:image:alt and twitter:image:alt) when it is the featured image.
+* Improved: Post sitemap pages keep their URLs when a post is edited, and the sitemap index dates each page by its own posts, so search engines refetch only the pages that changed.
+
+= 4.37.3 =
+* Fixed: The keyword cannibalization scan no longer hides findings for queries that merely contain part of a site-name word (such as "the" inside "theme") or a hyphen, and it now recognizes brand queries for site names with accented capitals.
+* Fixed: Content, readability and AEO extractability scores now count words in non-Latin languages (Cyrillic, Greek, Arabic and others), which were treated as empty posts.
+
+= 4.37.2 =
+* Fixed: Author and Social Profiles sameAs URLs with accented or non-Latin letters (for example Wikipedia or LinkedIn links) are saved intact instead of losing those letters.
+* Fixed: Search Console Domain properties (sc-domain:) can now be selected on the Analytics page. Before, saving one stored an empty value and the property picker came back with no error.
+
+= 4.37.1 =
+* Fixed: Search Console Refresh, switching property, Disconnect and Clear cache now take effect on sites with a persistent object cache (Redis, Memcached).
+* Fixed: Visits from very long links (ad clicks with tracking parameters, or pages with long non-Latin addresses) are now recorded in Analytics instead of being silently lost.
+* Fixed: Crawler verification no longer marks genuine IPv6 visits from bots like Applebot and ClaudeBot as spoofed, which also stops false "high spoofed-traffic share" notices.
+* Fixed: Custom robots.txt and llms.txt longer than 64 KB are now cut without breaking a character, so the edit saves and the served file stays valid text.
+* Fixed: Custom robots.txt and llms.txt are no longer saved empty on PHP 8.0 and 8.1.
+* Fixed: Content Decay Watchdog now flags pages that dropped out of Google search completely (no impressions in the last 28 days), not only pages that kept some traffic.
+* Fixed: The Content Decay Watchdog's click decline threshold no longer drops to 1% on the first settings save, and sites already stuck at 1% are reset to the 20% default.
+* Fixed: With the X-Forwarded-For proxy setting, crawler verification and blocking now use the address your proxy added, so a client can no longer pose as Googlebot by sending its own X-Forwarded-For header.
+* Fixed: Regex redirects with an optional capture group no longer send visitors to a URL with a literal `$2` when that group does not match.
+* Fixed: IndexNow no longer loses queued URLs when a submission is rate limited (429) or fails; they are retried with a backoff for up to about 9 hours.
+* Fixed: Site Crawl no longer treats one page as several when links to it are percent-encoded differently, so pages with accented or non-Latin slugs are no longer reported as orphaned, crawled twice, or flagged as canonical mismatches when their canonical points at themselves.
+* Fixed: posts and terms with accented or non-Latin slugs no longer drop out of the sitemap, IndexNow and llms.txt when their Canonical URL is set to their own address in a differently encoded form (for example copied from the browser address bar).
+* Fixed: when a post has no SEO description and no manual excerpt, the meta description, og:description, twitter:description and Article schema description no longer print raw shortcodes such as [caption], [gallery] or form shortcodes. They are removed the same way WordPress removes them from excerpts.
+* Fixed: llms.txt summaries on accented and non-Latin sites (German, French, Russian, Greek and so on) are no longer cut in the middle of a word with no ellipsis. They end at the last full sentence or word that fits in 200 characters, as on English sites.
+* Fixed: Topic Scout no longer loses proposals with long titles in non-Latin scripts. Titles are now cut at 120 characters instead of 120 bytes, which could split a character and leave the title empty.
+* Fixed: tracked keywords with a capital non-ASCII letter (such as "Über uns" or "Москва кофе") now get their Search Console position, clicks and impressions instead of always showing as unranked.
+* Fixed: Topic Scout now keeps every distinct signal on sites written in non-Latin scripts. Signals were de-duplicated by ASCII letters only, so they all collapsed into one.
+* Fixed: FAQ schema is no longer dropped on sites written in non-Latin scripts (Cyrillic, Greek, Arabic, CJK and others) when the question is on the page, and a non-Latin question is no longer kept just because a Latin word in it (such as "SEO" or "WordPress") appears on the page.
+* Fixed: the Article schema's wordCount is now correct for posts in any language. Before, posts in Russian, Greek and other non-Latin scripts showed 0 or 1 words, accented words were counted twice and numbers were skipped. For Chinese and Japanese, where WordPress counts characters, wordCount is left out.
+* Fixed: custom taxonomies, such as WooCommerce product categories and tags or a custom post type's taxonomies, now show the SEO fields (meta title, description, canonical, robots, Open Graph) on their term edit screen and save them. Before, only categories and tags had them.
+* Fixed: with All in One SEO active, singular pages no longer get a second canonical link and a second set of Open Graph and Twitter tags from the SEO Audit modules.
+* Fixed: with crawler blocking on, AI bots you allowed in the robots.txt settings (for example GPTBot or ClaudeBot) were answered with a 403 even when verified. They now get through, and only bots you unticked are blocked.
+* Fixed: Head Cleanup "Remove oEmbed Discovery" now removes the oEmbed discovery links (it did nothing on WordPress 5.9 and later), and "Remove REST API Link" no longer removes them. Sites that had "Remove REST API Link" on get "Remove oEmbed Discovery" turned on once, so their pages do not change.
+* Fixed: Head Cleanup "Remove Shortlink" and "Remove REST API Link" now also remove the matching HTTP Link headers, not just the tags in the page head.
+* Fixed: with the category base removed from more than one taxonomy, a term whose slug matches a term in an earlier taxonomy (a "news" category and a "news" topic) now keeps its base in links and is no longer redirected to the other taxonomy's archive. The Search Appearance settings list these terms and the taxonomy that owns the URL.
+* Fixed: with the category base removed, category URLs with capital letters or uppercase percent-encoding (such as /News/ or a non-Latin slug pasted from Search Console) now open the archive instead of a 404, and old /category/... URLs redirect to the canonical base-less URL.
+* Fixed: on subcategory archives the BreadcrumbList structured data now includes the parent categories, matching the visible breadcrumb trail. Hierarchical custom taxonomies also show their parent terms, in both the visible trail and the structured data.
+* Fixed: breadcrumbs on hierarchical custom post types (such as docs or courses) now show the parent posts, matching the breadcrumb structured data. Before, only pages showed their parents.
+* Fixed: breadcrumbs on the posts page (with a static front page) now show Home, then the posts page as the current page, instead of only Home marked as current.
+* Fixed: the JSON-LD breadcrumb trail on posts and pages now uses the Breadcrumb Title when one is set, so search results show the same trail as the page.
+* Fixed: robots.txt no longer gives each allowed AI crawler its own `Allow: /` group, which made those bots ignore the `User-agent: *` rules (wp-admin and any custom Disallow). Allowed bots now follow the same rules as every other crawler; unchecked bots still get `Disallow: /`.
+* Fixed: llms.txt and llms-full.txt no longer list or publish posts, pages and categories that are set to noindex, excluded from the sitemap, or canonicalized to another URL, the same as the sitemap. Password-protected posts are still listed by title only.
+* Fixed: on WordPress installed in a subdirectory (for example example.com/blog), llms.txt and llms-full.txt are now served at the URL the discovery link advertises (example.com/blog/llms.txt) instead of returning a 404.
+* Fixed: IndexNow now verifies on sites installed in a subdirectory or served over http. The key file is served at your home URL plus /<key>.txt (the address shown on the IndexNow screen) and that address is sent to IndexNow, instead of always https://<host>/<key>.txt.
+* Fixed: when a WebP or AVIF featured image is cropped, rotated or replaced, the JPEG copy used for social sharing (og:image) is rebuilt from the new file instead of showing the old picture, and the copy is deleted when the image is deleted from the Media Library.
+* Fixed: Image SEO file name cleanup now turns accented letters into plain ones (Café-Menü.jpg becomes cafe-menu.jpg) instead of dropping them, and keeps names in non-Latin scripts instead of renaming every such upload to image.jpg.
+* Fixed: Image SEO lazy loading no longer writes invalid image markup: it does not add a second decoding attribute, and the self-closing slash stays at the end of the tag.
+* Fixed: posts and pages without an SEO description no longer print two meta description tags when a theme filter supplies a fallback.
+* Fixed: `swps_meta_description` now gets the post ID (or `0` outside single posts and pages) on every view, so a two-argument callback no longer causes a fatal error on archives and on posts without an SEO description.
+* Fixed: on posts and pages without a social description, the Open Graph and Twitter Card descriptions now match the meta description: they use the post type's Search Appearance description template and the `swps_meta_description` filter, and no longer show HTML tags from a manual excerpt.
+* Fixed: the %%category%% and %%primary_category%% title variables now use the post's primary category (from Yoast or Rank Math), the same one the breadcrumbs and breadcrumb schema show. Rank Math's primary category is now honored everywhere.
+* Fixed: the Yoast / Rank Math migration now brings over each post's noindex and nofollow settings, so pages you kept out of search stay out of search and out of the sitemap after switching.
 
 = 4.37.0 =
 * Added: Site Crawl is now available to AI agents through Machine Access. Four new abilities: run-site-crawl queues a crawl and returns its ID (refused while one is running), get-crawl-issues returns the latest crawl's issues by check with paging and the fixers that apply to each, apply-crawl-fix applies one fix through the same Fix-It path as the button (so it can be undone on the Site Audit screen), and get-canonical-status reports a URL's or post's canonical, robots directives and sitemap inclusion. Like the other write abilities, run-site-crawl and apply-crawl-fix are off until you turn them on.
