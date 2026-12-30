@@ -365,13 +365,103 @@ class SWPS_Redirect_Manager {
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only compared with the target path by paths_match(), never output or stored.
 		$request_path = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH );
 		$source_query = $redirect->is_regex ? '' : self::split_source( (string) $redirect->source_url )[1];
-		if ( is_string( $request_path ) && $this->paths_match( $request_path, $redirect->target_url )
-			&& self::target_has_source_query( $source_query, $redirect->target_url ) ) {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- carried to the target as sent; wp_redirect() sanitizes the final URL.
+		$request_query = (string) wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_QUERY );
+
+		/**
+		 * Filter the query parameters a redirect carries over from the request.
+		 *
+		 * By default every parameter the visitor sent is kept (utm tags, ad
+		 * click ids), except those a query-string source matched on and keys
+		 * the target already sets. Return an empty array or false to carry
+		 * none, or remove entries to drop single keys.
+		 *
+		 * @param string[] $parts    Raw "key=value" parts, as sent.
+		 * @param object   $redirect The matched redirect row.
+		 */
+		$parts  = apply_filters( 'swps_redirect_pass_query', self::carried_query_parts( $request_query, $source_query, (string) $redirect->target_url ), $redirect );
+		$target = self::append_query_parts( (string) $redirect->target_url, array_filter( (array) $parts, 'is_string' ) );
+
+		if ( is_string( $request_path ) && $this->paths_match( $request_path, $target )
+			&& self::target_has_source_query( $source_query, $target ) ) {
 			return;
 		}
 
-		wp_redirect( $redirect->target_url, (int) $redirect->type );
+		// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- The target is a redirect the site owner saved, often on another host; only the request's query is added to it.
+		wp_redirect( $target, (int) $redirect->type );
 		exit;
+	}
+
+	/**
+	 * The parts of a request's query string a redirect carries to its target:
+	 * every "key=value" part as sent, except keys the source's query matched
+	 * on and keys the target already sets. Empty keys are dropped.
+	 *
+	 * @param string $request_query Request query string as sent.
+	 * @param string $source_query  Query part of an exact source, '' for none or a regex.
+	 * @param string $target        Target URL.
+	 * @return string[]
+	 */
+	public static function carried_query_parts( string $request_query, string $source_query, string $target ): array {
+		$target_query = wp_parse_url( $target, PHP_URL_QUERY );
+		$skip         = array_merge( self::query_keys( $source_query ), self::query_keys( is_string( $target_query ) ? $target_query : '' ) );
+
+		$parts = array();
+		foreach ( explode( '&', $request_query ) as $part ) {
+			$key = self::clean_query_part( explode( '=', $part, 2 )[0] );
+			if ( '' === $key || in_array( $key, $skip, true ) ) {
+				continue;
+			}
+			$parts[] = $part;
+		}
+
+		return $parts;
+	}
+
+	/**
+	 * Add query parts to a URL, after its own query and before any fragment.
+	 *
+	 * @param string   $url   Target URL.
+	 * @param string[] $parts Raw "key=value" parts.
+	 */
+	public static function append_query_parts( string $url, array $parts ): string {
+		$parts = array_values( array_filter( $parts, static fn( $p ) => '' !== $p ) );
+		if ( ! $parts ) {
+			return $url;
+		}
+
+		$fragment = '';
+		$hash     = strpos( $url, '#' );
+		if ( false !== $hash ) {
+			$fragment = substr( $url, $hash );
+			$url      = substr( $url, 0, $hash );
+		}
+
+		if ( false === strpos( $url, '?' ) ) {
+			$url .= '?';
+		} elseif ( ! str_ends_with( $url, '?' ) && ! str_ends_with( $url, '&' ) ) {
+			$url .= '&';
+		}
+
+		return $url . implode( '&', $parts ) . $fragment;
+	}
+
+	/**
+	 * The decoded, cleaned keys of a query string.
+	 *
+	 * @param string $query Query string without the leading "?".
+	 * @return string[]
+	 */
+	private static function query_keys( string $query ): array {
+		$keys = array();
+		foreach ( explode( '&', $query ) as $part ) {
+			$key = self::clean_query_part( explode( '=', $part, 2 )[0] );
+			if ( '' !== $key ) {
+				$keys[] = $key;
+			}
+		}
+
+		return $keys;
 	}
 
 	/**
