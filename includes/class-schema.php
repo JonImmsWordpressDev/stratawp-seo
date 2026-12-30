@@ -931,6 +931,12 @@ class SWPS_Schema {
 			return;
 		}
 
+		// The FAQ is generated from the post body, so a password-protected
+		// post would print its hidden answers as JSON-LD (#384).
+		if ( SWPS_Hooks::is_protected( $post_id ) ) {
+			return;
+		}
+
 		// Re-use the normalisation logic from stratawp-seo.php. That method is
 		// on the main plugin class which isn't available here, so we call
 		// the FAQ schema helper directly via the plugin instance or duplicate
@@ -962,8 +968,12 @@ class SWPS_Schema {
 			return;
 		}
 
-		$post_id   = get_the_ID();
-		$takeaways = $post_id ? get_post_meta( $post_id, '_swps_key_takeaways', true ) : null;
+		$post_id = get_the_ID();
+		if ( ! $post_id || SWPS_Hooks::is_protected( $post_id ) ) {
+			return;
+		}
+
+		$takeaways = get_post_meta( $post_id, '_swps_key_takeaways', true );
 
 		if ( empty( $takeaways ) || ! is_array( $takeaways ) ) {
 			return;
