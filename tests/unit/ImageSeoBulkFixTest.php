@@ -14,8 +14,8 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../../includes/class-image-seo.php';
 
 if ( ! function_exists( 'update_post_meta' ) ) {
-	function update_post_meta( $post_id, $key, $value ) {
-		$GLOBALS['swps_test_alts'][ (int) $post_id ] = $value;
+	function update_post_meta( $id, $key, $value ) {
+		$GLOBALS['swps_test_postmeta'][ $id ][ $key ] = $value;
 		return true;
 	}
 }
@@ -27,8 +27,8 @@ if ( ! function_exists( 'update_post_meta' ) ) {
 class ImageSeoBulkFixTest extends TestCase {
 
 	protected function setUp(): void {
-		$GLOBALS['swps_test_alts'] = array();
-		$GLOBALS['wpdb']           = new class() {
+		$GLOBALS['swps_test_postmeta'] = array();
+		$GLOBALS['wpdb']               = new class() {
 			public string $posts    = 'wp_posts';
 			public string $postmeta = 'wp_postmeta';
 
@@ -46,7 +46,7 @@ class ImageSeoBulkFixTest extends TestCase {
 				$ids   = array_filter(
 					$this->images,
 					function ( $id ) use ( $below ) {
-						return '' === ( $GLOBALS['swps_test_alts'][ $id ] ?? '' ) && ( 0 === $below || $id < $below );
+						return '' === ( $GLOBALS['swps_test_postmeta'][ $id ]['_wp_attachment_image_alt'] ?? '' ) && ( 0 === $below || $id < $below );
 					}
 				);
 				rsort( $ids );
@@ -74,6 +74,24 @@ class ImageSeoBulkFixTest extends TestCase {
 			}
 		);
 		return $ref->newInstance( $unfixable );
+	}
+
+	/**
+	 * IDs that got alt text, ascending.
+	 *
+	 * @return int[]
+	 */
+	private function ids_with_alt(): array {
+		$ids = array_keys(
+			array_filter(
+				$GLOBALS['swps_test_postmeta'],
+				function ( $meta ) {
+					return '' !== ( $meta['_wp_attachment_image_alt'] ?? '' );
+				}
+			)
+		);
+		sort( $ids );
+		return $ids;
 	}
 
 	/**
@@ -112,8 +130,7 @@ class ImageSeoBulkFixTest extends TestCase {
 		$this->assertSame( 2, $totals['fixed'] );
 		$this->assertSame( 1, $totals['skipped'] );
 		$this->assertSame( 2, $totals['requests'] );
-		$this->assertEqualsCanonicalizing( array( 101 => 'Alt 101', 102 => 'Alt 102' ), $GLOBALS['swps_test_alts'] );
-		$this->assertArrayNotHasKey( 103, $GLOBALS['swps_test_alts'] );
+		$this->assertSame( array( 101, 102 ), $this->ids_with_alt() );
 	}
 
 	/**
@@ -126,7 +143,7 @@ class ImageSeoBulkFixTest extends TestCase {
 
 		$this->assertSame( 10, $totals['fixed'] );
 		$this->assertSame( 20, $totals['skipped'] );
-		$this->assertSame( 'Alt 1', $GLOBALS['swps_test_alts'][1] );
+		$this->assertSame( range( 1, 10 ), $this->ids_with_alt() );
 	}
 
 	public function test_batch_reports_the_lowest_id_as_next(): void {
