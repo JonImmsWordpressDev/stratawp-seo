@@ -115,6 +115,13 @@ class SWPS_Internal_Links {
 		}
 	}
 
+	/**
+	 * Remove the maintenance cron.
+	 */
+	public static function unschedule_cron(): void {
+		wp_clear_scheduled_hook( self::CRON_HOOK );
+	}
+
 	// -------------------------------------------------------------------------
 	// Link Graph CRUD
 	// -------------------------------------------------------------------------

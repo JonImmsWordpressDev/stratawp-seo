@@ -1783,6 +1783,8 @@ function swps_deactivate(): void {
 	SWPS_Site_Crawler::unschedule_weekly_cron();
 	wp_unschedule_hook( SWPS_Fixit_Controller::SWEEP_HOOK );
 	wp_clear_scheduled_hook( SWPS_IndexNow::CRON_HOOK );
+	SWPS_Internal_Links::unschedule_cron();
+	wp_clear_scheduled_hook( 'swps_prune_404_logs' );
 	flush_rewrite_rules();
 }
 register_deactivation_hook( __FILE__, 'swps_deactivate' );
