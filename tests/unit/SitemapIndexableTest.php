@@ -14,6 +14,17 @@
 
 use PHPUnit\Framework\TestCase;
 
+if ( ! function_exists( 'get_post_type_object' ) ) {
+	function get_post_type_object( $post_type ) {
+		return $GLOBALS['swps_test_post_type_objects'][ $post_type ] ?? null;
+	}
+}
+if ( ! function_exists( 'get_post_type_archive_link' ) ) {
+	function get_post_type_archive_link( $post_type ) {
+		return $GLOBALS['swps_test_archive_links'][ $post_type ] ?? false;
+	}
+}
+
 if ( ! function_exists( 'home_url' ) ) {
 	function home_url( $path = '' ) {
 		return 'https://example.com' . $path;
@@ -319,6 +330,43 @@ class SitemapIndexableTest extends TestCase {
 		foreach ( $urls as $url ) {
 			$this->assertNotInstanceOf( WP_Error::class, $url, 'A WP_Error must never survive into the URL list.' );
 		}
+	}
+
+	/**
+	 * Issue #390: "Resubmit all" lists a custom post type's archive, like
+	 * the sitemap, unless the swps_sitemap_post_type_archive filter drops it.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_get_indexable_urls_includes_post_type_archive(): void {
+		$GLOBALS['swps_test_post_types']        = array( 'portfolio' );
+		$GLOBALS['swps_test_post_type_objects'] = array(
+			'portfolio' => (object) array( 'public' => true, 'has_archive' => true ),
+		);
+		$GLOBALS['swps_test_archive_links']     = array( 'portfolio' => 'https://example.com/portfolio/' );
+
+		$this->assertContains( 'https://example.com/portfolio/', SWPS_Sitemap_Manager::get_indexable_urls() );
+
+		$GLOBALS['swps_test_filters'] = array( 'swps_sitemap_post_type_archive' => false );
+		$this->assertNotContains( 'https://example.com/portfolio/', SWPS_Sitemap_Manager::get_indexable_urls() );
+	}
+
+	/**
+	 * Issue #390: a post type hidden from the sitemap keeps its archive out too.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_get_indexable_urls_skips_archive_of_hidden_post_type(): void {
+		$GLOBALS['swps_test_options']['swps_noindex_portfolio'] = 1;
+		$GLOBALS['swps_test_post_types']        = array( 'portfolio' );
+		$GLOBALS['swps_test_post_type_objects'] = array(
+			'portfolio' => (object) array( 'public' => true, 'has_archive' => true ),
+		);
+		$GLOBALS['swps_test_archive_links']     = array( 'portfolio' => 'https://example.com/portfolio/' );
+
+		$this->assertNotContains( 'https://example.com/portfolio/', SWPS_Sitemap_Manager::get_indexable_urls() );
 	}
 
 	public function test_author_sitemap_visible_by_default(): void {

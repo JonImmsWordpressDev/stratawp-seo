@@ -114,6 +114,57 @@ class SWPS_Sitemap_Manager {
 	}
 
 	/**
+	 * The archive URL to list in a post type's sitemap, or '' when there is
+	 * none. A public custom post type with an archive gets its archive
+	 * listed, unless that archive is the homepage. The post archive is the
+	 * posts page, which the page sitemap already lists.
+	 *
+	 * @param string $post_type    Post type name.
+	 * @param bool   $is_public    Whether the post type is public.
+	 * @param bool   $has_archive  Whether the post type has an archive.
+	 * @param string $archive_link get_post_type_archive_link() for the type ('' when it has none).
+	 * @param string $home         The homepage URL.
+	 */
+	public static function post_type_archive_url( string $post_type, bool $is_public, bool $has_archive, string $archive_link, string $home ): string {
+		if ( 'post' === $post_type || ! $is_public || ! $has_archive || '' === $archive_link ) {
+			return '';
+		}
+		return self::is_same_url( $archive_link, $home ) ? '' : $archive_link;
+	}
+
+	/**
+	 * The post_type_archive_url() of a registered post type, after the
+	 * swps_sitemap_post_type_archive filter.
+	 *
+	 * @param string $post_type Post type name.
+	 */
+	private static function current_post_type_archive_url( string $post_type ): string {
+		$object = get_post_type_object( $post_type );
+		if ( ! $object ) {
+			return '';
+		}
+		$link = get_post_type_archive_link( $post_type );
+		$url  = self::post_type_archive_url(
+			$post_type,
+			(bool) $object->public,
+			! empty( $object->has_archive ),
+			is_string( $link ) ? $link : '',
+			home_url( '/' )
+		);
+		if ( '' === $url ) {
+			return '';
+		}
+
+		/**
+		 * Filters whether a post type's archive is listed in its sitemap.
+		 *
+		 * @param bool   $include   Whether to list the archive. Default true.
+		 * @param string $post_type Post type name.
+		 */
+		return apply_filters( 'swps_sitemap_post_type_archive', true, $post_type ) ? $url : '';
+	}
+
+	/**
 	 * Whether the site lets search engines in (Settings > Reading). Matches
 	 * core, which serves no sitemaps when blog_public is off; a missing
 	 * option counts as public.
@@ -268,6 +319,10 @@ class SWPS_Sitemap_Manager {
 		foreach ( get_post_types( array( 'public' => true ) ) as $post_type ) {
 			if ( self::is_post_type_hidden_from_sitemap( $post_type ) ) {
 				continue;
+			}
+			$archive_url = self::current_post_type_archive_url( $post_type );
+			if ( '' !== $archive_url ) {
+				$urls[] = $archive_url;
 			}
 			$posts = get_posts(
 				array(
@@ -971,6 +1026,16 @@ class SWPS_Sitemap_Manager {
 				);
 			}
 
+			// A custom post type's archive (its listing page) comes next.
+			$archive_url = self::current_post_type_archive_url( $post_type );
+			if ( '' !== $archive_url ) {
+				printf(
+					"<url>\n  <loc>%s</loc>\n  <lastmod>%s</lastmod>\n</url>\n",
+					esc_url( $archive_url ),
+					esc_xml( $this->get_post_type_lastmod( $post_type ) )
+				);
+			}
+
 			// The static front page's permalink is home_url('/'), which is
 			// emitted above (or left out on purpose), so skip it in the loop
 			// below so it is never listed twice or under its own entry.
@@ -1345,6 +1410,11 @@ class SWPS_Sitemap_Manager {
 		// site lastmod too, so that file changes whenever the site does.
 		if ( 1 === $page && self::current_homepage_sitemap_type() === $post_type ) {
 			$lastmod = max( $lastmod, $this->get_site_lastmod() );
+		}
+		// Page 1 of a type that lists its archive is dated by the archive,
+		// whose lastmod is the type's latest change on any page.
+		if ( 1 === $page && '' !== self::current_post_type_archive_url( $post_type ) ) {
+			$lastmod = max( $lastmod, $this->get_post_type_lastmod( $post_type ) );
 		}
 		return $lastmod;
 	}
