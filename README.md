@@ -463,6 +463,7 @@ Manages 301/302/307/410 redirects and 404 monitoring.
 3. **404 Log tab:** every unhandled 404 shows up here; click **Create redirect** to fix it in one click
 4. **Auto-redirect on slug change:** enabled by default — when you change a post's slug, a redirect from the old slug is created automatically
 5. **410 Gone:** for a page removed for good with no replacement. The URL answers with status 410 and your theme's 404 page, so visitors keep the site's menu and search. Developers can pick another template with the `swps_gone_template` filter (template path, redirect row).
+6. **Query strings are kept:** a redirect carries the visitor's query parameters (utm tags, `gclid`, `fbclid`) to the target, except the ones a source with a query string matched on and keys the target already sets. Developers can drop keys or turn this off with the `swps_redirect_pass_query` filter (list of raw `key=value` parts, redirect row; return an empty array to carry none).
 
 ### Migrate (`StrataWP SEO → Migrate`) ★ v4.4
 
