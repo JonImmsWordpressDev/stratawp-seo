@@ -1133,6 +1133,12 @@ final class StrataWP_SEO {
 			return;
 		}
 
+		// Generated from the post body: keep it out of the head while the
+		// post is password-protected (#384).
+		if ( SWPS_Hooks::is_protected( get_the_ID() ) ) {
+			return;
+		}
+
 		$schema = get_post_meta( get_the_ID(), '_swps_faq_schema', true );
 
 		$schema = $this->normalize_faq_schema_meta( $schema );
@@ -1170,6 +1176,10 @@ final class StrataWP_SEO {
 		}
 
 		if ( ! get_option( 'swps_takeaways_schema', 1 ) ) {
+			return;
+		}
+
+		if ( SWPS_Hooks::is_protected( get_the_ID() ) ) {
 			return;
 		}
 
