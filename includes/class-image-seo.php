@@ -97,6 +97,8 @@ class SWPS_Image_SEO {
 					'failed'    => __( 'Request failed.', 'stratawp-seo' ),
 					'fixedOne'  => __( 'Fixed %d image.', 'stratawp-seo' ),
 					'fixedMany' => __( 'Fixed %d images.', 'stratawp-seo' ),
+					/* translators: %d: number of images that got no alt text. */
+					'skipped'   => __( '%d could not be fixed: add their alt text by hand.', 'stratawp-seo' ),
 				),
 			)
 		);
@@ -412,13 +414,16 @@ class SWPS_Image_SEO {
 	}
 
 	/**
-	 * Get up to $limit attachment IDs missing alt text.
+	 * Get up to $limit attachment IDs missing alt text, newest first.
 	 *
+	 * @param int $limit  Most IDs to return.
+	 * @param int $before Only IDs below this one; 0 for no limit.
 	 * @return int[]
 	 */
-	public function get_missing_alt_ids( int $limit = 25 ): array {
+	public function get_missing_alt_ids( int $limit = 25, int $before = 0 ): array {
 		global $wpdb;
-		$limit = max( 1, min( 100, $limit ) );
+		$limit  = max( 1, min( 100, $limit ) );
+		$before = max( 0, $before );
         // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared
 		$sql = $wpdb->prepare(
 			"
@@ -429,13 +434,44 @@ class SWPS_Image_SEO {
             WHERE p.post_type = 'attachment'
               AND p.post_mime_type LIKE 'image/%%'
               AND ( m.meta_value IS NULL OR m.meta_value = '' )
+              AND ( %d = 0 OR p.ID < %d )
             ORDER BY p.ID DESC
             LIMIT %d
             ",
+			$before,
+			$before,
 			$limit
 		);
 		return array_map( 'intval', (array) $wpdb->get_col( $sql ) );
         // phpcs:enable
+	}
+
+	/**
+	 * Fix one batch of images missing alt text, starting below $before.
+	 *
+	 * Images that get no alt text are counted as skipped and left behind:
+	 * the caller passes `next` back as $before, so they are never refetched.
+	 *
+	 * @param int $batch  Most images to try.
+	 * @param int $before Only images with a lower ID; 0 to start from the newest.
+	 * @return array{fixed:int, skipped:int, attempted:int, next:int}
+	 */
+	public function fix_batch( int $batch, int $before = 0 ): array {
+		$ids   = $this->get_missing_alt_ids( $batch, $before );
+		$fixed = 0;
+		foreach ( $ids as $id ) {
+			$alt = $this->generate_alt_for( $id );
+			if ( '' !== $alt ) {
+				update_post_meta( $id, '_wp_attachment_image_alt', $alt );
+				++$fixed;
+			}
+		}
+		return array(
+			'fixed'     => $fixed,
+			'skipped'   => count( $ids ) - $fixed,
+			'attempted' => count( $ids ),
+			'next'      => $ids ? min( $ids ) : 0,
+		);
 	}
 
 	public function ajax_scan(): void {
@@ -465,23 +501,11 @@ class SWPS_Image_SEO {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Insufficient permissions.', 'stratawp-seo' ) ) );
 		}
-		$batch = isset( $_POST['batch'] ) ? max( 1, min( 50, (int) $_POST['batch'] ) ) : 20;
+		$batch  = isset( $_POST['batch'] ) ? max( 1, min( 50, (int) $_POST['batch'] ) ) : 20;
+		$before = isset( $_POST['before'] ) ? max( 0, (int) $_POST['before'] ) : 0;
 
-		$ids   = $this->get_missing_alt_ids( $batch );
-		$fixed = 0;
-		foreach ( $ids as $id ) {
-			$alt = $this->generate_alt_for( $id );
-			if ( '' !== $alt ) {
-				update_post_meta( $id, '_wp_attachment_image_alt', $alt );
-				++$fixed;
-			}
-		}
-		wp_send_json_success(
-			array(
-				'fixed'     => $fixed,
-				'attempted' => count( $ids ),
-				'remaining' => $this->get_missing_alt_count(),
-			)
-		);
+		$result              = $this->fix_batch( $batch, $before );
+		$result['remaining'] = $this->get_missing_alt_count();
+		wp_send_json_success( $result );
 	}
 }
