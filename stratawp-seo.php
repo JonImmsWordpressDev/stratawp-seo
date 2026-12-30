@@ -1723,6 +1723,7 @@ function swps_activate(): void {
 	SWPS_Topic_Scout_Cron::schedule_cron();
 
 	SWPS_Redirect_Manager::create_tables();
+	update_option( SWPS_Redirect_Manager::OPT_DB_VER, SWPS_Redirect_Manager::DB_VERSION );
 	SWPS_Link_Keyword_Engine::create_tables();
 	SWPS_Internal_Links::create_tables();
 	SWPS_Internal_Links::schedule_cron();

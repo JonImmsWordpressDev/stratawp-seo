@@ -20,6 +20,14 @@ class SWPS_Redirect_Manager {
 	private const CACHE_KEY       = 'swps_redirects_cache';
 
 	/**
+	 * Schema version of the two tables. Version 2 makes the 404 log's
+	 * url(191) index non-unique, so URLs that share their first 191
+	 * characters each get a row.
+	 */
+	public const DB_VERSION = '2';
+	public const OPT_DB_VER = 'swps_redirects_db_version';
+
+	/**
 	 * Most descendants redirected when a hierarchical post's URL changes, so a
 	 * huge page tree cannot stall a save.
 	 */
@@ -33,7 +41,16 @@ class SWPS_Redirect_Manager {
 	 */
 	private array $term_links_before = array();
 
+	/**
+	 * Upgrade the tables when needed and register the hooks.
+	 */
 	public function __construct() {
+		// Runtime upgrade for installs updated without reactivation.
+		if ( self::DB_VERSION !== get_option( self::OPT_DB_VER ) ) {
+			self::create_tables();
+			update_option( self::OPT_DB_VER, self::DB_VERSION );
+		}
+
 		// Execute redirects — must be very early.
 		add_action( 'template_redirect', array( $this, 'maybe_redirect' ), 1 );
 
@@ -417,7 +434,9 @@ class SWPS_Redirect_Manager {
 		$table = $wpdb->prefix . self::LOG_TABLE;
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by clean_path() on the next line.
 		$path = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH );
-		$url  = is_string( $path ) ? self::clean_path( $path ) : '';
+		// The url and referrer columns hold 500 characters; wpdb refuses the
+		// whole row when a value is longer, so fit both before they are used.
+		$url = is_string( $path ) ? SWPS_Analytics_Tracker::fit_url( self::clean_path( $path ) ) : '';
 
 		if ( empty( $url ) ) {
 			return;
@@ -449,7 +468,7 @@ class SWPS_Redirect_Manager {
 				$table,
 				array(
 					'url'       => $url,
-					'referrer'  => sanitize_text_field( $_SERVER['HTTP_REFERER'] ?? '' ),
+					'referrer'  => SWPS_Analytics_Tracker::fit_url( sanitize_text_field( wp_unslash( $_SERVER['HTTP_REFERER'] ?? '' ) ) ),
 					'count'     => 1,
 					'last_seen' => $now,
 				),
@@ -1412,12 +1431,34 @@ class SWPS_Redirect_Manager {
             count BIGINT UNSIGNED NOT NULL DEFAULT 1,
             last_seen DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
-            UNIQUE KEY idx_url (url(191))
+            KEY idx_url (url(191))
         ) {$charset};";
 
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta( $sql_redirects );
+		// Before dbDelta, which would otherwise try to add a second idx_url.
+		self::ensure_plain_log_index();
 		dbDelta( $sql_log );
+	}
+
+	/**
+	 * Make the 404 log's url(191) index non-unique on tables created before
+	 * DB_VERSION 2. dbDelta never drops or changes an existing index.
+	 */
+	public static function ensure_plain_log_index(): void {
+		global $wpdb;
+		$log = $wpdb->prefix . self::LOG_TABLE;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $log is the plugin's own prefixed table name; a schema change has nothing to cache.
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $log ) ) !== $log ) {
+			return;
+		}
+		$index = $wpdb->get_row( "SHOW INDEX FROM {$log} WHERE Key_name = 'idx_url'" );
+		if ( ! $index ) {
+			$wpdb->query( "ALTER TABLE {$log} ADD KEY idx_url (url(191))" );
+		} elseif ( '0' === (string) $index->Non_unique ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- MySQL column name.
+			$wpdb->query( "ALTER TABLE {$log} DROP INDEX idx_url, ADD KEY idx_url (url(191))" );
+		}
+		// phpcs:enable
 	}
 
 	/**
