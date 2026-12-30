@@ -41,12 +41,24 @@ class UninstallTest extends WP_UnitTestCase {
 		update_option( 'swps_test_marker', 1 );
 		update_option( 'swps_remove_data_on_uninstall', 1 );
 
+		$user_id   = self::factory()->user->create();
+		$user_keys = array( 'swps_sameas', 'swps_job_title', 'swps_credentials', '_swps_theme' );
+		foreach ( $user_keys as $key ) {
+			update_user_meta( $user_id, $key, 'x' );
+		}
+		update_user_meta( $user_id, 'swps_unrelated_marker', 'keep' );
+
 		include dirname( __DIR__, 2 ) . '/uninstall.php';
 
 		$this->assertSame( array(), $this->swps_tables(), 'uninstall must drop every swps_ table' );
 
 		$options = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE 'swps\\_%'" );
 		$this->assertSame( 0, $options, 'uninstall must delete every swps_ option' );
+
+		foreach ( $user_keys as $key ) {
+			$this->assertSame( '', get_user_meta( $user_id, $key, true ), "uninstall must delete user meta {$key}" );
+		}
+		$this->assertSame( 'keep', get_user_meta( $user_id, 'swps_unrelated_marker', true ), 'uninstall must not delete user meta the plugin does not own' );
 
 		// Put the tables back for any test that runs after this one.
 		swps_activate();
