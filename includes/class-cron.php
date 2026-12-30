@@ -16,7 +16,9 @@ class SWPS_Cron {
 	/**
 	 * Frequencies that run several times a week, as day offsets from the
 	 * chosen Day. Each run books the next slot as a single event, so every
-	 * run lands on a fixed weekday at the chosen Time.
+	 * run lands on a fixed weekday at the chosen Time. Their old interval
+	 * schedules stay registered in add_custom_schedules() so events from
+	 * older versions can still be read and replaced by maybe_repair_schedule().
 	 */
 	private const SLOT_OFFSETS = array(
 		'twice_weekly' => array( 0, 3 ),
@@ -32,17 +34,13 @@ class SWPS_Cron {
 		$this->generator = $generator;
 		$this->queue     = $queue;
 
+		add_action( 'init', array( __CLASS__, 'maybe_repair_schedule' ) );
 		add_action( self::HOOK, array( $this, 'run_scheduled_generation' ) );
 		add_filter( 'cron_schedules', array( $this, 'add_custom_schedules' ) );
-		add_action( 'init', array( __CLASS__, 'maybe_repair_schedule' ) );
 	}
 
 	/**
 	 * Add custom cron schedules.
-	 *
-	 * The twice and three times weekly schedules are no longer used for new
-	 * events; they stay registered so events from older versions can still
-	 * be read and replaced by maybe_repair_schedule().
 	 */
 	public function add_custom_schedules( array $schedules ): array {
 		$schedules['swps_twice_weekly'] = array(
