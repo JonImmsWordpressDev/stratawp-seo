@@ -47,6 +47,8 @@ $swps_cron_hooks = array(
 	'swps_cannibal_scan',
 	'swps_audit_ability_run',
 	'swps_indexnow_flush',
+	'swps_topic_scout',
+	'swps_fixit_sweep',
 );
 
 foreach ( $swps_cron_hooks as $swps_cron_hook ) {
