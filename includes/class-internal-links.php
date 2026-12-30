@@ -163,8 +163,9 @@ class SWPS_Internal_Links {
 		);
 
 		if ( $existing ) {
-			// Don't overwrite dismissed entries with new suggestions.
-			if ( 'dismissed' === $existing['status'] && 'suggested' === ( $data['status'] ?? 'suggested' ) ) {
+			// A suggestion never replaces a link the user dismissed or already has.
+			if ( 'suggested' === ( $data['status'] ?? 'suggested' )
+				&& in_array( $existing['status'], array( 'dismissed', 'existing', 'inserted' ), true ) ) {
 				return;
 			}
 
