@@ -582,7 +582,7 @@ trait SWPS_Ability_Defs {
 
 		$deleted = $wpdb->delete( $table, array( 'id' => $id ), array( '%d' ) );
 		// phpcs:enable
-		delete_transient( 'swps_redirect_cache' );
+		SWPS_Redirect_Manager::flush_cache();
 
 		return array( 'deleted' => ( false !== $deleted && $deleted > 0 ) );
 	}
