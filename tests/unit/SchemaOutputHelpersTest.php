@@ -144,4 +144,21 @@ class SchemaOutputHelpersTest extends TestCase {
 		$this->assertSame( '555-0100', SWPS_Schema_Graph::format_telephone( '555-0100', 'US' ) );
 		$this->assertSame( '', SWPS_Schema_Graph::format_telephone( '', 'US' ) );
 	}
+
+	public function test_format_telephone_blank_country_follows_the_site_locale(): void {
+		$this->assertSame( '+1-416-555-0100', SWPS_Schema_Graph::format_telephone( '416 555 0100', '', 'en_CA' ) );
+		$this->assertSame( '+1-514-555-0100', SWPS_Schema_Graph::format_telephone( '514 555 0100', '', 'fr_CA' ) );
+		$this->assertSame( '98765 43210', SWPS_Schema_Graph::format_telephone( '98765 43210', '', 'en_IN' ) );
+		$this->assertSame( '02 9374 4000', SWPS_Schema_Graph::format_telephone( '02 9374 4000', '', 'en_AU' ) );
+		$this->assertSame( '+1-402-522-6634', SWPS_Schema_Graph::format_telephone( '402 522 6634', 'US', 'fr_FR' ) );
+	}
+
+	public function test_format_telephone_leaves_numbers_that_are_not_nanp_shaped(): void {
+		$this->assertSame( '01 23 45 67 89', SWPS_Schema_Graph::format_telephone( '01 23 45 67 89', '' ) );
+		$this->assertSame( '0412 345 678', SWPS_Schema_Graph::format_telephone( '0412 345 678', '' ) );
+		$this->assertSame( '020 123 4567', SWPS_Schema_Graph::format_telephone( '020 123 4567', '' ) );
+		$this->assertSame( '03-1234-5678', SWPS_Schema_Graph::format_telephone( '03-1234-5678', '' ) );
+		$this->assertSame( '123-456-7890', SWPS_Schema_Graph::format_telephone( '123-456-7890', 'US' ) );
+		$this->assertSame( '402-123-4567', SWPS_Schema_Graph::format_telephone( '402-123-4567', 'US' ) );
+	}
 }

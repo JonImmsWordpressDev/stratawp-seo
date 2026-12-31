@@ -727,7 +727,7 @@ class SWPS_Local_SEO {
 		}
 
 		if ( '' !== trim( $d['phone'] ) ) {
-			$schema['telephone'] = SWPS_Schema_Graph::format_telephone( (string) $d['phone'], (string) $d['country'] );
+			$schema['telephone'] = SWPS_Schema_Graph::format_telephone( (string) $d['phone'], (string) $d['country'], (string) get_locale() );
 		}
 		if ( '' !== trim( $d['email'] ) ) {
 			$schema['email'] = $d['email'];

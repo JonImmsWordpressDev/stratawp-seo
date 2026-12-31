@@ -448,21 +448,29 @@ class SWPS_Schema_Graph {
 	 *
 	 * Google recommends including the country code. Numbers already starting
 	 * with "+" are kept as entered. A 10-digit number (or 11 digits starting
-	 * with 1) in a NANP country (US, CA) becomes +1-XXX-XXX-XXXX. Anything
-	 * else is returned trimmed, unchanged, because guessing another country's
-	 * format would be worse than leaving it alone.
+	 * with 1) in a NANP country (US, CA) becomes +1-XXX-XXX-XXXX, when its
+	 * area code and exchange both start with 2-9 as every NANP number does.
+	 * A blank country counts as NANP only on a US or Canadian site locale.
+	 * Anything else is returned trimmed, unchanged, because guessing another
+	 * country's format would be worse than leaving it alone.
 	 *
 	 * @param string $phone   Stored phone number.
 	 * @param string $country Business country (ISO code or name).
+	 * @param string $locale  Site locale, used only when $country is blank.
 	 * @return string
 	 */
-	public static function format_telephone( string $phone, string $country = '' ): string {
+	public static function format_telephone( string $phone, string $country = '', string $locale = 'en_US' ): string {
 		$phone = trim( $phone );
 		if ( '' === $phone || str_starts_with( $phone, '+' ) ) {
 			return $phone;
 		}
 
-		$nanp = in_array( strtoupper( trim( $country ) ), array( '', 'US', 'USA', 'UNITED STATES', 'CA', 'CAN', 'CANADA' ), true );
+		$country = strtoupper( trim( $country ) );
+		if ( '' === $country ) {
+			$nanp = in_array( $locale, array( 'en_US', 'en_CA', 'fr_CA' ), true );
+		} else {
+			$nanp = in_array( $country, array( 'US', 'USA', 'UNITED STATES', 'CA', 'CAN', 'CANADA' ), true );
+		}
 		if ( ! $nanp ) {
 			return $phone;
 		}
@@ -471,7 +479,7 @@ class SWPS_Schema_Graph {
 		if ( 11 === strlen( $digits ) && '1' === $digits[0] ) {
 			$digits = substr( $digits, 1 );
 		}
-		if ( 10 !== strlen( $digits ) ) {
+		if ( ! preg_match( '/^[2-9]\d\d[2-9]\d{6}$/', $digits ) ) {
 			return $phone;
 		}
 
