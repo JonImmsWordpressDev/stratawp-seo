@@ -314,7 +314,9 @@ class SWPS_Sitemap_Manager {
 	 * @return string[] Absolute URLs, deduped.
 	 */
 	public static function get_indexable_urls(): array {
-		$urls = array( home_url( '/' ) );
+		// Like the sitemap, leave out a homepage it leaves out (a noindexed
+		// static front page, or both Pages and Posts hidden).
+		$urls = '' !== self::current_homepage_sitemap_type() ? array( home_url( '/' ) ) : array();
 
 		foreach ( get_post_types( array( 'public' => true ) ) as $post_type ) {
 			if ( self::is_post_type_hidden_from_sitemap( $post_type ) ) {
