@@ -50,7 +50,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<td>
 						<input type="text" class="large-text swps-title-template"
 							name="swps_title_template_<?php echo esc_attr( $pt->name ); ?>"
-							value="<?php echo esc_attr( get_option( "swps_title_template_{$pt->name}", '%%title%% %%sep%% %%sitename%%' ) ); ?>">
+							value="<?php echo esc_attr( get_option( "swps_title_template_{$pt->name}", SWPS_Search_Appearance::default_title_template( $pt->name ) ) ); ?>">
 						<p class="description swps-template-preview"></p>
 					</td>
 				</tr>
@@ -91,7 +91,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<td>
 						<input type="text" class="large-text swps-title-template"
 							name="swps_title_template_<?php echo esc_attr( $tax->name ); ?>"
-							value="<?php echo esc_attr( get_option( "swps_title_template_{$tax->name}", '%%title%% %%sep%% %%sitename%%' ) ); ?>">
+							value="<?php echo esc_attr( get_option( "swps_title_template_{$tax->name}", SWPS_Search_Appearance::default_title_template( $tax->name ) ) ); ?>">
 						<p class="description swps-template-preview"></p>
 					</td>
 				</tr>
@@ -171,7 +171,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<td>
 					<input type="text" class="large-text swps-title-template"
 						name="swps_title_template_search"
-						value="<?php echo esc_attr( get_option( 'swps_title_template_search', 'Search: %%searchphrase%% %%sep%% %%sitename%%' ) ); ?>">
+						value="<?php echo esc_attr( get_option( 'swps_title_template_search', SWPS_Search_Appearance::default_title_template( 'search' ) ) ); ?>">
 				</td>
 			</tr>
 			<tr>
@@ -179,7 +179,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<td>
 					<input type="text" class="large-text swps-title-template"
 						name="swps_title_template_404"
-						value="<?php echo esc_attr( get_option( 'swps_title_template_404', 'Page Not Found %%sep%% %%sitename%%' ) ); ?>">
+						value="<?php echo esc_attr( get_option( 'swps_title_template_404', SWPS_Search_Appearance::default_title_template( '404' ) ) ); ?>">
 				</td>
 			</tr>
 			<tr>
@@ -187,7 +187,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<td>
 					<input type="text" class="large-text swps-title-template"
 						name="swps_title_template_author"
-						value="<?php echo esc_attr( get_option( 'swps_title_template_author', '%%author%% %%sep%% %%sitename%%' ) ); ?>">
+						value="<?php echo esc_attr( get_option( 'swps_title_template_author', SWPS_Search_Appearance::default_title_template( 'author' ) ) ); ?>">
 					<label style="display:block;margin-top:6px;">
 						<input type="hidden" name="swps_noindex_author" value="0">
 						<input type="checkbox" name="swps_noindex_author" value="1"
@@ -201,7 +201,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<td>
 					<input type="text" class="large-text swps-title-template"
 						name="swps_title_template_date"
-						value="<?php echo esc_attr( get_option( 'swps_title_template_date', '%%title%% %%sep%% %%sitename%%' ) ); ?>">
+						value="<?php echo esc_attr( get_option( 'swps_title_template_date', SWPS_Search_Appearance::default_title_template( 'date' ) ) ); ?>">
 					<label style="display:block;margin-top:6px;">
 						<input type="hidden" name="swps_noindex_date" value="0">
 						<input type="checkbox" name="swps_noindex_date" value="1"
