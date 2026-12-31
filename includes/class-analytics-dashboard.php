@@ -253,6 +253,10 @@ class SWPS_Analytics_Dashboard {
 			wp_send_json_error( array( 'message' => 'Invalid post ID.' ) );
 		}
 
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
+		}
+
 		$stats_7d  = $this->tracker->get_post_stats( $post_id, 7 );
 		$stats_30d = $this->tracker->get_post_stats( $post_id, 30 );
 
