@@ -432,8 +432,9 @@ class SWPS_Content_Scorer {
 			} elseif ( 0 === mb_strpos( $href_trimmed, $site_url ) ) {
 				// Absolute URL matching the site domain.
 				$is_internal = true;
-			} elseif ( ! preg_match( '/^https?:\/\//i', $href_trimmed ) && ! preg_match( '/^#/', $href_trimmed ) && ! preg_match( '/^mailto:/i', $href_trimmed ) ) {
-				// Non-protocol relative path (e.g., "about-us").
+			} elseif ( ! preg_match( '/^[a-z][a-z0-9+.\-]*:/i', $href_trimmed ) && ! preg_match( '/^#/', $href_trimmed ) ) {
+				// A relative path such as about-us. A link with any scheme, for
+				// example a phone, SMS, email or script link, is not internal.
 				$is_internal = true;
 			}
 
@@ -793,7 +794,11 @@ class SWPS_Content_Scorer {
 		if ( preg_match_all( '/<a\s[^>]*href=["\']([^"\']*)["\'][^>]*>/is', $content_html, $link_matches ) ) {
 			foreach ( $link_matches[1] as $href ) {
 				$href = trim( $href );
-				if ( empty( $href ) || '#' === $href[0] || 0 === strpos( $href, 'mailto:' ) ) {
+				if ( empty( $href ) || '#' === $href[0] ) {
+					continue;
+				}
+				// Phone, SMS, email and script links are neither internal nor external.
+				if ( preg_match( '/^[a-z][a-z0-9+.\-]*:/i', $href ) && ! preg_match( '/^https?:/i', $href ) ) {
 					continue;
 				}
 				$is_external = preg_match( '/^https?:\/\//i', $href ) && 0 !== mb_strpos( $href, $site_url );
