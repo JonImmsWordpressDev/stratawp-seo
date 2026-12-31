@@ -228,8 +228,9 @@ class SWPS_Site_Crawl_Admin {
 		check_ajax_referer( self::NONCE, 'nonce' );
 		$this->require_cap();
 
-		$source = isset( $_POST['source'] ) ? sanitize_text_field( wp_unslash( $_POST['source'] ) ) : '';
-		$target = isset( $_POST['target'] ) ? sanitize_text_field( wp_unslash( $_POST['target'] ) ) : '';
+		// Not sanitize_text_field(): it deletes %XX octets. add_redirect() cleans both.
+		$source = isset( $_POST['source'] ) ? SWPS_Redirect_Manager::input_url( wp_unslash( $_POST['source'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by add_redirect().
+		$target = isset( $_POST['target'] ) ? SWPS_Redirect_Manager::input_url( wp_unslash( $_POST['target'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by add_redirect().
 
 		if ( '' === $source || '' === $target ) {
 			wp_send_json_error( array( 'message' => __( 'Source and target are required.', 'stratawp-seo' ) ) );

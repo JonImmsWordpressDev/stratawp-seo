@@ -198,6 +198,54 @@ class RedirectNormalizeTest extends TestCase {
 	}
 
 	// -------------------------------------------------------------------------
+	// input_url (#415): entry points keep %XX octets for add_redirect()
+	// -------------------------------------------------------------------------
+
+	/**
+	 * @dataProvider percent_encoded_inputs
+	 */
+	public function test_input_url_keeps_percent_octets( string $value ): void {
+		$this->assertSame( $value, SWPS_Redirect_Manager::input_url( "  {$value}\n" ) );
+	}
+
+	public static function percent_encoded_inputs(): array {
+		return array(
+			'accented source'     => array( '/caf%C3%A9-menu' ),
+			'accented target'     => array( 'https://example.com/caf%C3%A9-menu-2026/' ),
+			'non-Latin target'    => array( '/%E5%86%99%E7%9C%9F/' ),
+			'encoded query space' => array( '/search?q=red%20shoes' ),
+		);
+	}
+
+	public function test_input_url_still_sanitizes_regex_sources(): void {
+		$this->assertSame( '^/old/(.*)$', SWPS_Redirect_Manager::input_url( '<b>^/old/(.*)$</b>', true ) );
+	}
+
+	public function test_input_url_non_scalar_is_empty(): void {
+		$this->assertSame( '', SWPS_Redirect_Manager::input_url( array( '/a' ) ) );
+		$this->assertSame( '', SWPS_Redirect_Manager::input_url( null ) );
+	}
+
+	public function test_site_crawl_source_is_stored_decoded(): void {
+		global $wpdb;
+		$wpdb = new SWPS_Test_Redirects_WPDB();
+
+		$ref      = new ReflectionClass( SWPS_Redirect_Manager::class );
+		$instance = $ref->newInstanceWithoutConstructor();
+
+		// 410 skips the target checks, which need WordPress.
+		$instance->add_redirect( SWPS_Redirect_Manager::input_url( '/caf%C3%A9-menu' ), '', 410 );
+
+		$this->assertSame( '/café-menu', $wpdb->inserts[0]['source_url'] );
+	}
+
+	public function test_percent_encoded_target_keeps_its_octets(): void {
+		$target = SWPS_Redirect_Manager::input_url( 'https://example.com/caf%C3%A9-menu-2026/' );
+
+		$this->assertSame( 'https://example.com/caf%C3%A9-menu-2026/', $this->invoke( 'normalize_target_url', $target, 301 ) );
+	}
+
+	// -------------------------------------------------------------------------
 	// add_redirect (storage)
 	// -------------------------------------------------------------------------
 

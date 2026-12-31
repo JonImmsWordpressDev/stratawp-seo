@@ -534,10 +534,10 @@ trait SWPS_Ability_Defs {
 	 * @return array|WP_Error
 	 */
 	public function cb_add_redirect( array $input ) {
-		$source   = sanitize_text_field( $input['source'] ?? '' );
-		$target   = sanitize_text_field( $input['target'] ?? '' );
-		$type     = (int) ( $input['type'] ?? 301 );
 		$is_regex  = (bool) ( $input['is_regex'] ?? false );
+		$source    = SWPS_Redirect_Manager::input_url( $input['source'] ?? '', $is_regex );
+		$target    = SWPS_Redirect_Manager::input_url( $input['target'] ?? '' );
+		$type      = (int) ( $input['type'] ?? 301 );
 		$allow_hub = (bool) ( $input['allow_hub_target'] ?? false );
 
 		$result = stratawp_seo()->redirect_manager->add_redirect( $source, $target, $type, $is_regex, $allow_hub );
