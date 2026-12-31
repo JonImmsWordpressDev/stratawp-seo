@@ -126,7 +126,10 @@ class SWPS_Digest {
 	// ---- Private fail-soft getters ----
 
 	/**
-	 * Posts generated since $since with _swps_tokens meta.
+	 * Posts the generator created (_swps_generated), changed since $since.
+	 *
+	 * Not _swps_tokens: a quick fix or Fix-It draft on a hand-written post
+	 * records AI usage on it too.
 	 *
 	 * @param int $since Unix timestamp.
 	 * @return array<int, array<string, mixed>>|null
@@ -140,7 +143,7 @@ class SWPS_Digest {
 				$wpdb->prepare(
 					"SELECT p.ID, p.post_title
 					FROM {$wpdb->posts} p
-					INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_swps_tokens'
+					INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_swps_generated'
 					WHERE p.post_status IN ('publish','draft')
 					AND p.post_modified_gmt >= %s
 					ORDER BY p.post_modified_gmt DESC

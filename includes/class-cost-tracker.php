@@ -76,19 +76,44 @@ class SWPS_Cost_Tracker {
 
 		update_option( $month_key, $monthly );
 
-		// Store per-post if applicable.
+		// Store per-post if applicable, adding to what earlier calls on the
+		// post spent (generation, then quick fixes and Fix-It drafts).
 		if ( $post_id > 0 ) {
-			update_post_meta( $post_id, '_swps_cost', round( $cost, 6 ) );
-			update_post_meta(
-				$post_id,
-				'_swps_tokens',
-				array(
-					'input'  => $input_tokens,
-					'output' => $output_tokens,
-					'model'  => $model,
-				)
+			$totals = self::add_post_usage(
+				get_post_meta( $post_id, '_swps_cost', true ),
+				get_post_meta( $post_id, '_swps_tokens', true ),
+				$cost,
+				$input_tokens,
+				$output_tokens,
+				$model
 			);
+			update_post_meta( $post_id, '_swps_cost', $totals['cost'] );
+			update_post_meta( $post_id, '_swps_tokens', $totals['tokens'] );
 		}
+	}
+
+	/**
+	 * Add one AI call's usage to a post's running totals.
+	 *
+	 * @param mixed  $previous_cost   Stored _swps_cost ('' when none).
+	 * @param mixed  $previous_tokens Stored _swps_tokens ('' when none).
+	 * @param float  $cost            This call's cost in USD.
+	 * @param int    $input_tokens    This call's input tokens.
+	 * @param int    $output_tokens   This call's output tokens.
+	 * @param string $model           This call's model (kept as the latest).
+	 * @return array{cost: float, tokens: array{input: int, output: int, model: string}}
+	 */
+	public static function add_post_usage( $previous_cost, $previous_tokens, float $cost, int $input_tokens, int $output_tokens, string $model ): array {
+		$previous_tokens = is_array( $previous_tokens ) ? $previous_tokens : array();
+
+		return array(
+			'cost'   => round( ( is_numeric( $previous_cost ) ? (float) $previous_cost : 0.0 ) + $cost, 6 ),
+			'tokens' => array(
+				'input'  => (int) ( $previous_tokens['input'] ?? 0 ) + $input_tokens,
+				'output' => (int) ( $previous_tokens['output'] ?? 0 ) + $output_tokens,
+				'model'  => $model,
+			),
+		);
 	}
 
 	/**
