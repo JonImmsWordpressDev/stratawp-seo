@@ -288,7 +288,8 @@ class SWPS_Overlap_Checker {
 		foreach ( $posts as $post ) {
 			$out[] = array(
 				'id'            => (int) $post->ID,
-				'title'         => html_entity_decode( (string) get_the_title( $post ), ENT_QUOTES, 'UTF-8' ),
+				// The stored title, the same form SWPS_Duplicate_Checker returns.
+				'title'         => html_entity_decode( (string) $post->post_title, ENT_QUOTES, 'UTF-8' ),
 				'url'           => (string) get_permalink( $post ),
 				'focus_keyword' => (string) get_post_meta( $post->ID, '_swps_focus_keyword', true ),
 			);
