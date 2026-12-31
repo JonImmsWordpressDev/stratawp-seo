@@ -218,13 +218,13 @@ class SWPS_AI_Bots {
 	 * Build the llms.txt content from site options + recent published posts.
 	 */
 	public function generate_llms_txt(): string {
-		$site_name = wp_strip_all_tags( get_bloginfo( 'name' ) );
+		$site_name = self::plain( get_bloginfo( 'name' ) );
 		$home      = home_url( '/' );
-		$tagline   = wp_strip_all_tags( get_bloginfo( 'description' ) );
+		$tagline   = self::plain( get_bloginfo( 'description' ) );
 
 		// Prefer the plugin's Site Description over the WP tagline if set.
 		$description = (string) get_option( 'swps_site_description', '' );
-		$description = trim( wp_strip_all_tags( $description ) );
+		$description = self::plain( $description );
 		if ( '' === $description ) {
 			$description = $tagline;
 		}
@@ -302,7 +302,7 @@ class SWPS_AI_Bots {
 		if ( ! empty( $cats ) ) {
 			$out .= "## Categories\n";
 			foreach ( $cats as $cat ) {
-				$name = $this->collapse_whitespace( wp_strip_all_tags( $cat->name ) );
+				$name = $this->collapse_whitespace( self::plain( $cat->name ) );
 				$url  = get_category_link( $cat->term_id );
 				$out .= "- [{$name}]({$url})\n";
 			}
@@ -361,7 +361,7 @@ class SWPS_AI_Bots {
 			if ( ! $post || SWPS_Hooks::is_protected( $post ) || ! SWPS_Sitemap_Manager::is_post_indexable( $post ) ) {
 				continue;
 			}
-			$title = $this->collapse_whitespace( wp_strip_all_tags( get_the_title( $post ) ) );
+			$title = $this->collapse_whitespace( self::plain( get_the_title( $post ) ) );
 			$url   = get_permalink( $post );
 			$body  = wp_strip_all_tags( strip_shortcodes( do_blocks( (string) $post->post_content ) ) );
 			$body  = trim( (string) preg_replace( "/\n{3,}/", "\n\n", (string) $body ) );
@@ -389,7 +389,7 @@ class SWPS_AI_Bots {
 	 * Format one post/page entry as a markdown bullet with a one-line summary.
 	 */
 	private function format_entry( WP_Post $post ): string {
-		$title   = $this->collapse_whitespace( wp_strip_all_tags( get_the_title( $post ) ) );
+		$title   = $this->collapse_whitespace( self::plain( get_the_title( $post ) ) );
 		$url     = get_permalink( $post );
 		$summary = $this->build_summary( $post );
 
@@ -423,6 +423,17 @@ class SWPS_AI_Bots {
 		}
 
 		return '';
+	}
+
+	/**
+	 * Strip tags and decode HTML entities. WordPress returns the site name,
+	 * tagline, titles and term names entity-encoded (&amp;, &#8217;), and
+	 * llms.txt is plain text, so the entities would be read literally.
+	 *
+	 * @param mixed $text Raw text.
+	 */
+	private static function plain( $text ): string {
+		return trim( html_entity_decode( wp_strip_all_tags( (string) $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
 	}
 
 	private function collapse_whitespace( string $s ): string {

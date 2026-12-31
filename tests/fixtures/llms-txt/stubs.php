@@ -53,7 +53,7 @@ function get_option( $name, $default = false ) {
 	return $GLOBALS['swps_llms']['options'][ $name ] ?? $default;
 }
 function get_bloginfo( $show = '' ) {
-	return 'Example Site';
+	return $GLOBALS['swps_llms']['bloginfo'][ $show ] ?? 'Example Site';
 }
 function home_url( $path = '' ) {
 	return 'https://example.com' . $path;
