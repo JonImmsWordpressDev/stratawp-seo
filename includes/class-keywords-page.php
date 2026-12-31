@@ -54,7 +54,7 @@ class SWPS_Keywords_Page {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
-		$seed = sanitize_text_field( $_POST['seed_topic'] ?? '' );
+		$seed = sanitize_text_field( wp_unslash( $_POST['seed_topic'] ?? '' ) );
 		if ( empty( $seed ) ) {
 			wp_send_json_error( array( 'message' => 'Please enter a seed topic.' ) );
 		}
@@ -73,7 +73,7 @@ class SWPS_Keywords_Page {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
-		$keyword = sanitize_text_field( $_POST['keyword'] ?? '' );
+		$keyword = sanitize_text_field( wp_unslash( $_POST['keyword'] ?? '' ) );
 		$post_id = absint( $_POST['post_id'] ?? 0 );
 
 		if ( empty( $keyword ) ) {
@@ -90,7 +90,7 @@ class SWPS_Keywords_Page {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
-		$keyword = sanitize_text_field( $_POST['keyword'] ?? '' );
+		$keyword = sanitize_text_field( wp_unslash( $_POST['keyword'] ?? '' ) );
 		if ( empty( $keyword ) ) {
 			wp_send_json_error( array( 'message' => 'Keyword is required.' ) );
 		}
@@ -104,7 +104,7 @@ class SWPS_Keywords_Page {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
-		$keyword = sanitize_text_field( $_POST['keyword'] ?? '' );
+		$keyword = sanitize_text_field( wp_unslash( $_POST['keyword'] ?? '' ) );
 		$post_id = absint( $_POST['post_id'] ?? 0 );
 		if ( empty( $keyword ) || ! $post_id ) {
 			wp_send_json_error( array( 'message' => 'Keyword and post ID are required.' ) );
@@ -119,7 +119,7 @@ class SWPS_Keywords_Page {
 			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
-		$keyword = sanitize_text_field( $_POST['keyword'] ?? '' );
+		$keyword = sanitize_text_field( wp_unslash( $_POST['keyword'] ?? '' ) );
 		if ( empty( $keyword ) ) {
 			wp_send_json_error( array( 'message' => 'Keyword is required.' ) );
 		}
