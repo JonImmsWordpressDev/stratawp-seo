@@ -1195,6 +1195,13 @@ class SWPS_Redirect_Manager {
 	}
 
 	/**
+	 * Drop the cached redirect rows, so the next request reads the table.
+	 */
+	public static function flush_cache(): void {
+		delete_transient( self::CACHE_KEY );
+	}
+
+	/**
 	 * Get cached redirects.
 	 */
 	private function get_cached_redirects(): array {
