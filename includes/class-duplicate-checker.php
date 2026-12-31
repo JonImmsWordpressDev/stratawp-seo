@@ -50,31 +50,79 @@ class SWPS_Duplicate_Checker {
 	 * @return string|false Matching title or false.
 	 */
 	private function check_local( string $title ): string|false {
+		// Stored titles, not get_the_title(): its display filters encode
+		// quotes, dashes and ampersands, so an exact duplicate scored low.
 		$posts = get_posts(
 			array(
-				'post_type'      => 'post',
-				'post_status'    => array( 'publish', 'draft', 'pending' ),
-				'posts_per_page' => 200,
-				'fields'         => 'ids',
+				'post_type'              => 'post',
+				'post_status'            => array( 'publish', 'draft', 'pending' ),
+				'posts_per_page'         => 200,
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
 			)
 		);
 
-		foreach ( $posts as $post_id ) {
-			$existing_title = get_the_title( $post_id );
-			$similarity     = 0;
+		$titles = array();
+		foreach ( $posts as $post ) {
+			$titles[] = html_entity_decode( (string) $post->post_title, ENT_QUOTES, 'UTF-8' );
+		}
 
-			similar_text(
-				strtolower( $title ),
-				strtolower( $existing_title ),
-				$similarity
-			);
+		return self::find_match( $title, $titles );
+	}
+
+	/**
+	 * Find the first candidate title similar enough to count as a duplicate.
+	 *
+	 * Both sides are normalized first (see normalize()), so "Don&#8217;t"
+	 * and "Don't" compare as the same word.
+	 *
+	 * @param string $title      Title to check.
+	 * @param array  $candidates Existing titles.
+	 * @return string|false The matching candidate as given, or false.
+	 */
+	public static function find_match( string $title, array $candidates ): string|false {
+		$needle = self::normalize( $title );
+
+		foreach ( $candidates as $candidate ) {
+			if ( ! is_string( $candidate ) ) {
+				continue;
+			}
+
+			$similarity = 0;
+			similar_text( $needle, self::normalize( $candidate ), $similarity );
 
 			if ( $similarity >= self::SIMILARITY_THRESHOLD ) {
-				return $existing_title;
+				return $candidate;
 			}
 		}
 
 		return false;
+	}
+
+	/**
+	 * Decode entities, undo wptexturize's curly quotes and dashes, trim and
+	 * lowercase a title for comparison.
+	 *
+	 * @param string $title Title.
+	 * @return string
+	 */
+	private static function normalize( string $title ): string {
+		$title = html_entity_decode( $title, ENT_QUOTES, 'UTF-8' );
+		$title = strtr(
+			$title,
+			array(
+				"\u{2018}" => "'",
+				"\u{2019}" => "'",
+				"\u{201C}" => '"',
+				"\u{201D}" => '"',
+				"\u{2013}" => '-',
+				"\u{2014}" => '-',
+				'--'       => '-',
+			)
+		);
+
+		return mb_strtolower( trim( $title ), 'UTF-8' );
 	}
 
 	/**
@@ -123,23 +171,6 @@ class SWPS_Duplicate_Checker {
 		// Check the titles array for similarity.
 		$titles = $body['titles'] ?? $body;
 
-		foreach ( $titles as $remote_title ) {
-			if ( ! is_string( $remote_title ) ) {
-				continue;
-			}
-
-			$similarity = 0;
-			similar_text(
-				strtolower( $title ),
-				strtolower( $remote_title ),
-				$similarity
-			);
-
-			if ( $similarity >= self::SIMILARITY_THRESHOLD ) {
-				return $remote_title;
-			}
-		}
-
-		return false;
+		return is_array( $titles ) ? self::find_match( $title, $titles ) : false;
 	}
 }
