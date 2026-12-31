@@ -397,6 +397,52 @@ class SWPS_Analytics_Tracker {
 	}
 
 	/**
+	 * Total views over the last $days days and the $days before that.
+	 *
+	 * Counts raw hits and the daily rollup together, since the rollup moves
+	 * hits older than a week out of the raw table.
+	 *
+	 * @param int $days Days in each period.
+	 * @return array{views: int, prev_views: int}
+	 */
+	public static function view_totals( int $days ): array {
+		global $wpdb;
+
+		$raw        = $wpdb->prefix . self::RAW_TABLE;
+		$daily      = $wpdb->prefix . self::DAILY_TABLE;
+		$since      = gmdate( 'Y-m-d', strtotime( "-{$days} days" ) );
+		$prev_since = gmdate( 'Y-m-d', strtotime( '-' . ( $days * 2 ) . ' days' ) );
+
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$row = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT SUM(CASE WHEN date >= %s THEN views ELSE 0 END) AS views,
+                        SUM(CASE WHEN date < %s THEN views ELSE 0 END) AS prev_views
+                 FROM (
+                     SELECT DATE(created_at) AS date, 1 AS views
+                     FROM {$raw}
+                     WHERE DATE(created_at) >= %s
+                     UNION ALL
+                     SELECT date, views
+                     FROM {$daily}
+                     WHERE date >= %s
+                 ) combined",
+				$since,
+				$since,
+				$prev_since,
+				$prev_since
+			),
+			ARRAY_A
+		);
+        // phpcs:enable
+
+		return array(
+			'views'      => (int) ( $row['views'] ?? 0 ),
+			'prev_views' => (int) ( $row['prev_views'] ?? 0 ),
+		);
+	}
+
+	/**
 	 * Get page view stats for the dashboard.
 	 *
 	 * @param int $days Number of days to look back.
