@@ -286,10 +286,9 @@ class SWPS_Dashboard {
 					'delta_pct' => null,
 				);
 			}
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$views_30 = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE viewed_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)" );
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$views_60 = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE viewed_at >= DATE_SUB(NOW(), INTERVAL 60 DAY) AND viewed_at < DATE_SUB(NOW(), INTERVAL 30 DAY)" );
+			$totals   = SWPS_Analytics_Tracker::view_totals( 30 );
+			$views_30 = $totals['views'];
+			$views_60 = $totals['prev_views'];
 			$delta    = ( $views_60 > 0 ) ? round( ( ( $views_30 - $views_60 ) / $views_60 ) * 100, 1 ) : null;
 			return array(
 				'views'     => $views_30,
