@@ -358,7 +358,7 @@ class SWPS_Schema {
 			'@context' => 'https://schema.org',
 			'@type'    => $entity_type,
 			'@id'      => SWPS_Schema_Graph::org_id(),
-			'name'     => $name,
+			'name'     => self::plain_text( $name ),
 			'url'      => home_url( '/' ),
 		);
 
@@ -466,7 +466,7 @@ class SWPS_Schema {
 		$node = array(
 			'@type' => 'WebSite',
 			'@id'   => SWPS_Schema_Graph::website_id(),
-			'name'  => $name,
+			'name'  => self::plain_text( $name ),
 			'url'   => home_url( '/' ),
 		);
 
@@ -1021,7 +1021,7 @@ class SWPS_Schema {
 	private function build_person_node( WP_User $author ): array {
 		$node = array(
 			'@type' => 'Person',
-			'name'  => $author->display_name,
+			'name'  => self::plain_text( $author->display_name ),
 			'url'   => get_author_posts_url( $author->ID ),
 		);
 
