@@ -1208,8 +1208,8 @@ class SWPS_Settings {
 			if ( 'attachment' === $pt ) {
 				continue;
 			}
-			register_setting( 'swps_search_appearance', "swps_title_template_{$pt}", array( 'sanitize_callback' => 'sanitize_text_field' ) );
-			register_setting( 'swps_search_appearance', "swps_desc_template_{$pt}", array( 'sanitize_callback' => 'sanitize_textarea_field' ) );
+			register_setting( 'swps_search_appearance', "swps_title_template_{$pt}", array( 'sanitize_callback' => array( 'SWPS_Search_Appearance', 'sanitize_template' ) ) );
+			register_setting( 'swps_search_appearance', "swps_desc_template_{$pt}", array( 'sanitize_callback' => array( 'SWPS_Search_Appearance', 'sanitize_template_textarea' ) ) );
 			register_setting( 'swps_search_appearance', "swps_noindex_{$pt}", array( 'sanitize_callback' => 'absint' ) );
 		}
 
@@ -1217,15 +1217,15 @@ class SWPS_Settings {
 			if ( 'post_format' === $tax ) {
 				continue;
 			}
-			register_setting( 'swps_search_appearance', "swps_title_template_{$tax}", array( 'sanitize_callback' => 'sanitize_text_field' ) );
+			register_setting( 'swps_search_appearance', "swps_title_template_{$tax}", array( 'sanitize_callback' => array( 'SWPS_Search_Appearance', 'sanitize_template' ) ) );
 			register_setting( 'swps_search_appearance', "swps_noindex_{$tax}", array( 'sanitize_callback' => 'absint' ) );
 		}
 
-		register_setting( 'swps_search_appearance', 'swps_title_template_search', array( 'sanitize_callback' => 'sanitize_text_field' ) );
-		register_setting( 'swps_search_appearance', 'swps_title_template_404', array( 'sanitize_callback' => 'sanitize_text_field' ) );
-		register_setting( 'swps_search_appearance', 'swps_title_template_author', array( 'sanitize_callback' => 'sanitize_text_field' ) );
-		register_setting( 'swps_search_appearance', 'swps_title_template_date', array( 'sanitize_callback' => 'sanitize_text_field' ) );
-		register_setting( 'swps_search_appearance', 'swps_desc_template_homepage', array( 'sanitize_callback' => 'sanitize_textarea_field' ) );
+		register_setting( 'swps_search_appearance', 'swps_title_template_search', array( 'sanitize_callback' => array( 'SWPS_Search_Appearance', 'sanitize_template' ) ) );
+		register_setting( 'swps_search_appearance', 'swps_title_template_404', array( 'sanitize_callback' => array( 'SWPS_Search_Appearance', 'sanitize_template' ) ) );
+		register_setting( 'swps_search_appearance', 'swps_title_template_author', array( 'sanitize_callback' => array( 'SWPS_Search_Appearance', 'sanitize_template' ) ) );
+		register_setting( 'swps_search_appearance', 'swps_title_template_date', array( 'sanitize_callback' => array( 'SWPS_Search_Appearance', 'sanitize_template' ) ) );
+		register_setting( 'swps_search_appearance', 'swps_desc_template_homepage', array( 'sanitize_callback' => array( 'SWPS_Search_Appearance', 'sanitize_template_textarea' ) ) );
 		register_setting( 'swps_search_appearance', 'swps_noindex_author', array( 'sanitize_callback' => 'absint' ) );
 		register_setting( 'swps_search_appearance', 'swps_noindex_date', array( 'sanitize_callback' => 'absint' ) );
 		register_setting( 'swps_search_appearance', 'swps_attachment_pages', array( 'sanitize_callback' => array( 'SWPS_Search_Appearance', 'sanitize_attachment_pages' ) ) );
