@@ -1051,6 +1051,23 @@ class SWPS_Redirect_Manager {
 	}
 
 	/**
+	 * Read a submitted redirect source or target. Exact sources and all
+	 * targets only lose tags and outer whitespace: add_redirect() cleans them
+	 * (clean_path() and esc_url_raw()), and sanitize_text_field() would delete
+	 * their %XX octets first, so /caf%C3%A9-menu became /caf-menu. Regex
+	 * sources still get sanitize_text_field().
+	 *
+	 * @param mixed $value    Unslashed submitted value.
+	 * @param bool  $is_regex Whether it is a regex source.
+	 */
+	public static function input_url( $value, bool $is_regex = false ): string {
+		if ( ! is_scalar( $value ) ) {
+			return '';
+		}
+		return $is_regex ? sanitize_text_field( (string) $value ) : trim( wp_strip_all_tags( (string) $value ) );
+	}
+
+	/**
 	 * Canonical form for exact paths: percent-decoded, tags and control
 	 * characters removed. Not sanitize_text_field(), which deletes every %XX
 	 * octet and so turns "/caf%C3%A9" into "/caf". Invalid UTF-8 yields ''.
@@ -1203,17 +1220,11 @@ class SWPS_Redirect_Manager {
 			wp_send_json_error( 'Unauthorized' );
 		}
 
-		$source    = trim( wp_unslash( $_POST['source'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized below or by normalize_source_url().
-		$target    = sanitize_text_field( wp_unslash( $_POST['target'] ?? '' ) );
-		$type      = (int) ( $_POST['type'] ?? 301 );
 		$is_regex  = ! empty( $_POST['is_regex'] );
+		$source    = self::input_url( wp_unslash( $_POST['source'] ?? '' ), $is_regex ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by input_url() and add_redirect().
+		$target    = self::input_url( wp_unslash( $_POST['target'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by add_redirect() (esc_url_raw).
+		$type      = (int) ( $_POST['type'] ?? 301 ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- cast to int.
 		$allow_hub = ! empty( $_POST['allow_hub'] );
-
-		// Exact sources are cleaned by normalize_source_url(); sanitize_text_field()
-		// would strip their %XX octets first.
-		if ( $is_regex ) {
-			$source = sanitize_text_field( $source );
-		}
 
 		if ( empty( $source ) ) {
 			wp_send_json_error( 'Source URL is required.' );
@@ -1422,8 +1433,8 @@ class SWPS_Redirect_Manager {
 
 		$ids       = array_map( 'absint', (array) ( $_POST['ids'] ?? array() ) );
 		$ids       = array_filter( $ids );
-		$target    = sanitize_text_field( wp_unslash( $_POST['target'] ?? '' ) );
-		$type      = 410 === (int) ( $_POST['type'] ?? 301 ) ? 410 : 301;
+		$target    = self::input_url( wp_unslash( $_POST['target'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- cleaned by add_redirect() (esc_url_raw).
+		$type      = 410 === (int) ( $_POST['type'] ?? 301 ) ? 410 : 301; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- cast to int.
 		$allow_hub = ! empty( $_POST['allow_hub'] );
 
 		if ( empty( $ids ) || ( 301 === $type && empty( $target ) ) ) {
