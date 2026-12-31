@@ -308,6 +308,10 @@ class SWPS_Meta_Editor {
 			wp_send_json_error( array( 'message' => 'Invalid post ID.' ) );
 		}
 
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
+		}
+
 		$post = get_post( $post_id );
 		if ( ! $post ) {
 			wp_send_json_error( array( 'message' => 'Post not found.' ) );

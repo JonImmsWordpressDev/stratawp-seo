@@ -670,6 +670,10 @@ class SWPS_Internal_Links {
 			wp_send_json_error( array( 'message' => 'Invalid post ID.' ) );
 		}
 
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
+		}
+
 		$suggested = $this->get_links( $post_id, 'suggested' );
 		$existing  = $this->get_links( $post_id, 'existing' );
 
@@ -706,6 +710,10 @@ class SWPS_Internal_Links {
 			wp_send_json_error( array( 'message' => 'Invalid IDs.' ) );
 		}
 
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
+		}
+
 		$this->update_status( $post_id, $target_id, 'dismissed' );
 		wp_send_json_success();
 	}
@@ -726,6 +734,10 @@ class SWPS_Internal_Links {
 
 		if ( ! $post_id || ! $target_id ) {
 			wp_send_json_error( array( 'message' => 'Invalid IDs.' ) );
+		}
+
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
 		$this->upsert_link(
@@ -757,6 +769,10 @@ class SWPS_Internal_Links {
 			wp_send_json_error( array( 'message' => 'Invalid request.' ) );
 		}
 
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
+		}
+
 		$this->cross_site->dismiss_url( $post_id, $url );
 		wp_send_json_success();
 	}
@@ -778,6 +794,10 @@ class SWPS_Internal_Links {
 			wp_send_json_error( array( 'message' => 'Invalid request.' ) );
 		}
 
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
+		}
+
 		$this->cross_site->mark_inserted( $post_id, $url );
 		wp_send_json_success();
 	}
@@ -795,6 +815,10 @@ class SWPS_Internal_Links {
 		$post_id = absint( $_POST['post_id'] ?? 0 );
 		if ( ! $post_id ) {
 			wp_send_json_error( array( 'message' => 'Invalid post ID.' ) );
+		}
+
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			wp_send_json_error( array( 'message' => 'Insufficient permissions.' ) );
 		}
 
 		// Get current keyword-matched suggestions.
