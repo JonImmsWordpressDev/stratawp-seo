@@ -153,15 +153,15 @@ class SWPS_Editor_Sidebar {
 		};
 
 		$strings = array(
-			'_swps_meta_title'         => 'sanitize_text_field',
-			'_swps_meta_description'   => 'sanitize_textarea_field',
+			'_swps_meta_title'         => array( 'SWPS_Search_Appearance', 'sanitize_template' ),
+			'_swps_meta_description'   => array( 'SWPS_Search_Appearance', 'sanitize_template_textarea' ),
 			'_swps_focus_keyword'      => 'sanitize_text_field',
 			'_swps_secondary_keywords' => 'sanitize_text_field',
 			'_swps_canonical_url'      => 'esc_url_raw',
 			'_swps_robots'             => array( __CLASS__, 'sanitize_robots' ),
 			'_swps_breadcrumb_title'   => 'sanitize_text_field',
-			'_swps_social_title'       => 'sanitize_text_field',
-			'_swps_social_description' => 'sanitize_textarea_field',
+			'_swps_social_title'       => array( 'SWPS_Search_Appearance', 'sanitize_template' ),
+			'_swps_social_description' => array( 'SWPS_Search_Appearance', 'sanitize_template_textarea' ),
 			'_swps_social_image'       => 'esc_url_raw',
 			'_swps_sitemap_priority'   => 'sanitize_text_field',
 			'_swps_sitemap_changefreq' => 'sanitize_text_field',

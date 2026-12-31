@@ -109,6 +109,45 @@ class SWPS_Search_Appearance {
 	}
 
 	/**
+	 * Sanitize a single-line title template or SEO title.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string
+	 */
+	public static function sanitize_template( $value ): string {
+		return self::sanitize_keeping_percent( $value, 'sanitize_text_field' );
+	}
+
+	/**
+	 * Sanitize a description template or SEO description (newlines kept).
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string
+	 */
+	public static function sanitize_template_textarea( $value ): string {
+		return self::sanitize_keeping_percent( $value, 'sanitize_textarea_field' );
+	}
+
+	/**
+	 * Run a core text sanitizer without its last step, which deletes anything
+	 * shaped like a percent-encoded octet and so turns %%category%% into
+	 * %tegory%% and %%date%% into %te%%. Every % is swapped for a private-use
+	 * character first and swapped back after.
+	 *
+	 * @param mixed    $value     Submitted value.
+	 * @param callable $sanitizer sanitize_text_field or sanitize_textarea_field.
+	 * @return string
+	 */
+	private static function sanitize_keeping_percent( $value, callable $sanitizer ): string {
+		if ( ! is_scalar( $value ) ) {
+			return '';
+		}
+		$placeholder = "\u{E000}";
+		$value       = str_replace( array( $placeholder, '%' ), array( '', $placeholder ), (string) $value );
+		return str_replace( $placeholder, '%', (string) call_user_func( $sanitizer, $value ) );
+	}
+
+	/**
 	 * Where one attachment page redirects to in the given mode.
 	 *
 	 * @param WP_Post $attachment Attachment post.
