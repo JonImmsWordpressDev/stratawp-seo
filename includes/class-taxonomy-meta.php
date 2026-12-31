@@ -241,7 +241,7 @@ class SWPS_Taxonomy_Meta {
 		}
 
 		// Text fields.
-		$text_fields = array( '_swps_meta_title', '_swps_meta_description', '_swps_canonical_url', '_swps_og_title', '_swps_og_description', '_swps_focus_keyword' );
+		$text_fields = array( '_swps_meta_title', '_swps_meta_description', '_swps_og_title', '_swps_og_description', '_swps_focus_keyword' );
 		foreach ( $text_fields as $field ) {
 			$value = isset( $_POST[ $field ] ) ? sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) : '';
 			if ( ! empty( $value ) ) {
@@ -249,6 +249,14 @@ class SWPS_Taxonomy_Meta {
 			} else {
 				delete_term_meta( $term_id, $field );
 			}
+		}
+
+		// Canonical URL: esc_url_raw() keeps %XX octets, which sanitize_text_field() strips.
+		$canonical = isset( $_POST['_swps_canonical_url'] ) ? esc_url_raw( wp_unslash( $_POST['_swps_canonical_url'] ) ) : '';
+		if ( '' !== $canonical ) {
+			update_term_meta( $term_id, '_swps_canonical_url', $canonical );
+		} else {
+			delete_term_meta( $term_id, '_swps_canonical_url' );
 		}
 
 		// OG Image: absolute http(s) URLs only.
