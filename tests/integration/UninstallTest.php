@@ -34,6 +34,25 @@ class UninstallTest extends WP_UnitTestCase {
 		$this->assertSame( '1', (string) get_option( 'swps_test_marker' ) );
 	}
 
+	public function test_uninstall_clears_every_swps_cron_hook(): void {
+		delete_option( 'swps_remove_data_on_uninstall' );
+		swps_activate();
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'weekly', 'swps_topic_scout' );
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'weekly', 'swps_fixit_sweep' );
+
+		include dirname( __DIR__, 2 ) . '/uninstall.php';
+
+		$left = array();
+		foreach ( (array) _get_cron_array() as $events ) {
+			foreach ( array_keys( (array) $events ) as $hook ) {
+				if ( 0 === strpos( (string) $hook, 'swps_' ) ) {
+					$left[] = $hook;
+				}
+			}
+		}
+		$this->assertSame( array(), array_values( array_unique( $left ) ), 'uninstall must unschedule every swps_ cron hook' );
+	}
+
 	public function test_uninstall_with_opt_in_leaves_nothing_behind(): void {
 		global $wpdb;
 
