@@ -369,6 +369,63 @@ class SitemapIndexableTest extends TestCase {
 		$this->assertNotContains( 'https://example.com/portfolio/', SWPS_Sitemap_Manager::get_indexable_urls() );
 	}
 
+	/**
+	 * Issue #426: "Resubmit all" leaves out a static front page set to
+	 * noindex, as the sitemap does.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_get_indexable_urls_skips_noindexed_static_front_page(): void {
+		$GLOBALS['swps_test_options']      = array(
+			'show_on_front' => 'page',
+			'page_on_front' => 2,
+		);
+		$GLOBALS['swps_test_postmeta']     = array( 2 => array( '_swps_robots' => 'noindex, follow' ) );
+		$GLOBALS['swps_test_post_types']   = array( 'page' );
+		$GLOBALS['swps_test_post_ids']     = array( 2 );
+		$GLOBALS['swps_test_post_objects'] = array( 2 => $this->post( 2, 'publish', 'page' ) );
+		$GLOBALS['swps_test_permalinks']   = array( 2 => home_url( '/' ) );
+
+		$this->assertNotContains( home_url( '/' ), SWPS_Sitemap_Manager::get_indexable_urls() );
+	}
+
+	/**
+	 * Issue #426: an indexable static front page is still listed.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_get_indexable_urls_keeps_indexable_static_front_page(): void {
+		$GLOBALS['swps_test_options']      = array(
+			'show_on_front' => 'page',
+			'page_on_front' => 2,
+		);
+		$GLOBALS['swps_test_post_types']   = array();
+		$GLOBALS['swps_test_post_objects'] = array( 2 => $this->post( 2, 'publish', 'page' ) );
+
+		$this->assertContains( home_url( '/' ), SWPS_Sitemap_Manager::get_indexable_urls() );
+	}
+
+	/**
+	 * Issue #426: with both Pages and Posts hidden from the sitemap, the
+	 * sitemap has no homepage, so "Resubmit all" sends none either.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_get_indexable_urls_skips_homepage_when_pages_and_posts_hidden(): void {
+		$GLOBALS['swps_test_options']    = array(
+			'show_on_front'             => 'posts',
+			'swps_sitemap_exclude_page' => 1,
+			'swps_noindex_post'         => 1,
+		);
+		$GLOBALS['swps_test_post_types'] = array();
+		$GLOBALS['swps_test_taxonomies'] = array();
+
+		$this->assertNotContains( home_url( '/' ), SWPS_Sitemap_Manager::get_indexable_urls() );
+	}
+
 	public function test_author_sitemap_visible_by_default(): void {
 		$this->assertFalse( SWPS_Sitemap_Manager::is_author_sitemap_hidden() );
 	}
