@@ -38,7 +38,7 @@ function get_post_meta( $post_id, $key = '', $single = false ) {
 	return 7 === (int) $post_id ? ( $GLOBALS['swps_single_meta_desc']['meta'][ $key ] ?? '' ) : '';
 }
 function get_option( $name, $default = false ) {
-	return $default;
+	return $GLOBALS['swps_single_meta_desc']['options'][ $name ] ?? $default;
 }
 function get_bloginfo( $show = '' ) {
 	return 'Example Site';

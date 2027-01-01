@@ -335,7 +335,8 @@ class SWPS_Search_Appearance {
 
 	/**
 	 * Output meta description for non-singular pages.
-	 * Singular pages are handled by SWPS_Meta_Editor.
+	 * Singular pages with a stored description are handled by SWPS_Meta_Editor
+	 * while it is enabled.
 	 */
 	public function output_meta_description(): void {
 		// Paginated archive views (page 2+) would repeat page 1's description
@@ -345,11 +346,22 @@ class SWPS_Search_Appearance {
 			return;
 		}
 
-		// Singular pages: only output if Meta Editor hasn't set one.
+		// Singular pages with a stored description: the Meta Editor prints it
+		// when it is on. When it is off nothing else would (#434), so print it
+		// here the way the Meta Editor does.
 		if ( is_singular() ) {
-			$post_desc = get_post_meta( get_the_ID(), '_swps_meta_description', true );
+			$post_id   = (int) get_the_ID();
+			$post_desc = (string) get_post_meta( $post_id, '_swps_meta_description', true );
 			if ( ! empty( $post_desc ) ) {
-				return; // Meta Editor handles it.
+				if ( get_option( 'swps_meta_editor_enabled', 1 ) ) {
+					return;
+				}
+
+				$post_desc = SWPS_Hooks::filter_meta_description( SWPS_Meta_Editor::resolve_vars( $post_desc ), $post_id );
+				if ( ! empty( $post_desc ) ) {
+					printf( '<meta name="description" content="%s" />' . "\n", esc_attr( $post_desc ) );
+				}
+				return;
 			}
 		}
 
