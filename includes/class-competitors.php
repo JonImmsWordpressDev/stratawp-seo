@@ -703,7 +703,7 @@ class SWPS_Competitors {
 				$loc = trim( (string) $s->loc );
 				if ( '' === $loc ) {
 					continue; }
-				if ( preg_match( '#(image|video|news)#i', $loc ) ) {
+				if ( self::is_media_sitemap( $loc ) ) {
 					continue; }
 				$sub_body = $this->fetch( $loc );
 				if ( is_wp_error( $sub_body ) ) {
@@ -751,6 +751,34 @@ class SWPS_Competitors {
 	}
 
 	// ---------- Helpers ----------
+
+	/**
+	 * Whether a sitemap index entry is an image, video or news sitemap.
+	 *
+	 * Only the file name is checked, and the word must sit next to "sitemap"
+	 * (news-sitemap.xml, sitemap-video.xml), so a host or folder that
+	 * contains one of the words, or a post type named "news", is not skipped.
+	 *
+	 * @param string $loc Child sitemap URL from a sitemap index.
+	 * @return bool True when the scan should skip it.
+	 */
+	public static function is_media_sitemap( string $loc ): bool {
+		$path  = (string) wp_parse_url( $loc, PHP_URL_PATH );
+		$name  = preg_replace( '#\.xml(\.gz)?$#i', '', basename( $path ) );
+		$parts = preg_split( '#[-_.]+#', strtolower( (string) $name ) );
+		$media = array( 'image', 'images', 'video', 'videos', 'news' );
+		foreach ( $parts as $i => $part ) {
+			if ( 'sitemap' !== $part ) {
+				continue;
+			}
+			foreach ( array( $i - 1, $i + 1 ) as $j ) {
+				if ( isset( $parts[ $j ] ) && in_array( $parts[ $j ], $media, true ) ) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
 
 	private function slug_to_title( string $url ): string {
 		$path = wp_parse_url( $url, PHP_URL_PATH ) ?: '';
