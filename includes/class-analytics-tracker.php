@@ -149,6 +149,13 @@ class SWPS_Analytics_Tracker {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing
 		global $wpdb;
 
+		// Tracking switched off: store nothing, even from pages still in a
+		// page cache that keep sending pings. Same reply, so they log no error.
+		if ( ! get_option( 'swps_analytics_enabled', 1 ) ) {
+			self::respond_ignored();
+			return;
+		}
+
 		$server   = $_SERVER; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only compared, never stored or echoed.
 		$home     = home_url();
 		$post_id  = absint( $_POST['post_id'] ?? 0 );
