@@ -801,9 +801,26 @@ class SWPS_Competitors {
 		if ( ! $first_ts || ! $last_ts || $last_ts <= $first_ts ) {
 			return 0.0;
 		}
-		$days  = max( 1, (int) round( ( $last_ts - $first_ts ) / DAY_IN_SECONDS ) );
-		$delta = max( 0, (int) ( $last['post_count'] ?? 0 ) - (int) ( $first['post_count'] ?? 0 ) );
-		return round( ( $delta / $days ) * 7, 1 );
+		// A feed lists only its newest items (10 on a default WordPress site), so
+		// post_count stays flat for a busy rival. Count the posts each later scan
+		// found that no earlier scan had, as the new-posts diff does.
+		$seen = array();
+		foreach ( $first['recent_posts'] ?? array() as $post ) {
+			$seen[ (string) ( $post['url'] ?? '' ) ] = true;
+		}
+		$new_posts = 0;
+		for ( $i = 1; $i < $count; $i++ ) {
+			foreach ( $snapshots[ $i ]['recent_posts'] ?? array() as $post ) {
+				$url = (string) ( $post['url'] ?? '' );
+				if ( '' === $url || isset( $seen[ $url ] ) ) {
+					continue;
+				}
+				$seen[ $url ] = true;
+				++$new_posts;
+			}
+		}
+		$days = max( 1, (int) round( ( $last_ts - $first_ts ) / DAY_IN_SECONDS ) );
+		return round( ( $new_posts / $days ) * 7, 1 );
 	}
 
 	private function normalize_url( string $url ): string {

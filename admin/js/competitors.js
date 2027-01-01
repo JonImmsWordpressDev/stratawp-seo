@@ -94,9 +94,21 @@
             var firstTs = Date.parse(first.ts.replace(' ', 'T') + 'Z');
             var lastTs  = Date.parse(cur.ts.replace(' ', 'T') + 'Z');
             if (firstTs && lastTs && lastTs > firstTs) {
+                // Same rule as compute_velocity() in class-competitors.php:
+                // posts a later scan found that no earlier scan had.
+                var seen = Object.create(null);
+                (first.recent_posts || []).forEach(function (p) { seen[p.url || ''] = true; });
+                var found = 0;
+                for (var i = 1; i < snaps.length; i++) {
+                    (snaps[i].recent_posts || []).forEach(function (p) {
+                        var u = p.url || '';
+                        if (u === '' || seen[u]) return;
+                        seen[u] = true;
+                        found++;
+                    });
+                }
                 var days = Math.max(1, Math.round((lastTs - firstTs) / 86400000));
-                var delta = Math.max(0, (cur.post_count || 0) - (first.post_count || 0));
-                velocity = Math.round((delta / days) * 7 * 10) / 10;
+                velocity = Math.round((found / days) * 7 * 10) / 10;
             }
         }
         return {
