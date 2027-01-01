@@ -500,15 +500,26 @@ class SWPS_Search_Console {
 			return false;
 		}
 
+		$code = (int) wp_remote_retrieve_response_code( $response );
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		$body = is_array( $body ) ? $body : array();
 
-		if ( isset( $body['error'] ) || empty( $body['access_token'] ) ) {
+		// Only a grant Google has revoked or rejected ends the connection. A 5xx,
+		// a 429 or an error page is temporary: keep the token for the next try.
+		$dead_grant = array( 'invalid_grant', 'invalid_client', 'unauthorized_client' );
+		if ( in_array( $code, array( 400, 401 ), true ) && in_array( $body['error'] ?? '', $dead_grant, true ) ) {
 			$this->disconnect();
 			return false;
 		}
 
+		if ( 200 !== $code || empty( $body['access_token'] ) ) {
+			return false;
+		}
+
+		$expires_in = (int) ( $body['expires_in'] ?? 0 );
+
 		update_option( 'swps_gsc_access_token', SWPS_Encryption::encrypt( $body['access_token'] ) );
-		update_option( 'swps_gsc_token_expiry', time() + (int) $body['expires_in'] );
+		update_option( 'swps_gsc_token_expiry', time() + ( $expires_in > 0 ? $expires_in : 3600 ) );
 
 		return true;
 	}
