@@ -50,6 +50,20 @@ class TrackingEndpointTest extends WP_Ajax_UnitTestCase {
 		$this->assertSame( 1, $this->rows() );
 	}
 
+	/**
+	 * Turning off "Enable On-Site Tracking" stops storing hits, not just the script.
+	 */
+	public function test_stores_nothing_while_tracking_is_disabled(): void {
+		$_SERVER['HTTP_ORIGIN'] = home_url();
+		update_option( 'swps_analytics_enabled', 0 );
+		$this->ping();
+		$this->assertSame( 0, $this->rows() );
+
+		update_option( 'swps_analytics_enabled', 1 );
+		$this->ping();
+		$this->assertSame( 1, $this->rows() );
+	}
+
 	public function test_refuses_a_cross_site_origin(): void {
 		$_SERVER['HTTP_ORIGIN'] = 'https://evil.example';
 		$this->ping();
