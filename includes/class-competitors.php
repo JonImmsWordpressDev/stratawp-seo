@@ -750,8 +750,6 @@ class SWPS_Competitors {
 		return $entries;
 	}
 
-	// ---------- Helpers ----------
-
 	/**
 	 * Whether a sitemap index entry is an image, video or news sitemap.
 	 *
@@ -779,6 +777,8 @@ class SWPS_Competitors {
 		}
 		return false;
 	}
+
+	// ---------- Helpers ----------
 
 	private function slug_to_title( string $url ): string {
 		$path = wp_parse_url( $url, PHP_URL_PATH ) ?: '';
