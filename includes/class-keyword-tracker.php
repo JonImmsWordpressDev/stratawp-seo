@@ -15,6 +15,7 @@ class SWPS_Keyword_Tracker {
 	private const CRON_HOOK = 'swps_keyword_sync';
 
 	public const OPTION_FREQUENCY = 'swps_keyword_tracking_frequency';
+	public const OPT_UNSLASHED    = 'swps_keywords_unslashed';
 
 	private SWPS_Search_Console $search_console;
 
@@ -111,6 +112,38 @@ class SWPS_Keyword_Tracker {
 	public static function reschedule_cron(): void {
 		self::unschedule_cron();
 		self::schedule_cron();
+	}
+
+	/**
+	 * One-time cleanup (#437): the Keywords page stored slashed input, so
+	 * "men's shoes" was saved as "men\'s shoes" and never matched Search
+	 * Console or Untrack. Strip those slashes. When a clean row already
+	 * exists for the same date, the clean row is kept.
+	 */
+	public static function maybe_unslash_stored_keywords(): void {
+		if ( get_option( self::OPT_UNSLASHED ) ) {
+			return;
+		}
+
+		global $wpdb;
+		$table = $wpdb->prefix . self::TABLE;
+
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) === $table ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+			$like    = '%' . $wpdb->esc_like( '\\' ) . '%';
+			$slashed = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT keyword FROM {$table} WHERE keyword LIKE %s", $like ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+
+			foreach ( (array) $slashed as $keyword ) {
+				$clean = stripslashes( (string) $keyword );
+				if ( '' === $clean || $clean === $keyword ) {
+					continue;
+				}
+				// IGNORE skips rows whose date already has the clean keyword; the DELETE drops those leftovers.
+				$wpdb->query( $wpdb->prepare( "UPDATE IGNORE {$table} SET keyword = %s WHERE keyword = %s", $clean, $keyword ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+				$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE keyword = %s", $keyword ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+			}
+		}
+
+		update_option( self::OPT_UNSLASHED, 1 );
 	}
 
 	/**
