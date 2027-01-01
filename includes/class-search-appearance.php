@@ -838,6 +838,36 @@ class SWPS_Search_Appearance {
 	}
 
 	/**
+	 * Default title template for a context, used when its option is unset.
+	 *
+	 * The front end and the Search Appearance form both read this, so saving
+	 * the form never changes a title the owner did not edit.
+	 *
+	 * @param string $context The option suffix: a post type or taxonomy name,
+	 *                        `<post type>_archive`, `homepage`, `home`,
+	 *                        `author`, `date`, `search` or `404`.
+	 */
+	public static function default_title_template( string $context ): string {
+		$defaults = array(
+			'homepage' => '%%sitename%%',
+			'category' => '%%title%% Archives %%sep%% %%sitename%%',
+			'author'   => '%%author%% %%sep%% %%sitename%%',
+			'search'   => 'Search: %%searchphrase%% %%sep%% %%sitename%%',
+			'404'      => 'Page Not Found %%sep%% %%sitename%%',
+		);
+
+		if ( isset( $defaults[ $context ] ) ) {
+			return $defaults[ $context ];
+		}
+
+		if ( str_ends_with( $context, '_archive' ) ) {
+			return '%%pt_plural%% %%sep%% %%sitename%%';
+		}
+
+		return '%%title%% %%sep%% %%sitename%%';
+	}
+
+	/**
 	 * Get the title template for the current page context.
 	 */
 	private function get_title_template(): string {
@@ -845,36 +875,36 @@ class SWPS_Search_Appearance {
 		// use the homepage template. The old is_front_page() && is_home() check
 		// silently ignored the configured template on static front pages.
 		if ( is_front_page() ) {
-			return get_option( 'swps_title_template_homepage', '%%sitename%%' );
+			return get_option( 'swps_title_template_homepage', self::default_title_template( 'homepage' ) );
 		}
 
 		// Posts page on a site with a static front page. Without this branch
 		// the posts page matched nothing and fell through to the empty return,
 		// leaving WordPress's untemplated default.
 		if ( is_home() ) {
-			return get_option( 'swps_title_template_home', '%%title%% %%sep%% %%sitename%%' );
+			return get_option( 'swps_title_template_home', self::default_title_template( 'home' ) );
 		}
 
 		if ( is_singular() ) {
 			$post_type = get_post_type();
-			return get_option( "swps_title_template_{$post_type}", '%%title%% %%sep%% %%sitename%%' );
+			return get_option( "swps_title_template_{$post_type}", self::default_title_template( $post_type ) );
 		}
 
 		if ( is_category() ) {
-			return get_option( 'swps_title_template_category', '%%title%% Archives %%sep%% %%sitename%%' );
+			return get_option( 'swps_title_template_category', self::default_title_template( 'category' ) );
 		}
 
 		if ( is_tag() ) {
-			return get_option( 'swps_title_template_post_tag', '%%title%% %%sep%% %%sitename%%' );
+			return get_option( 'swps_title_template_post_tag', self::default_title_template( 'post_tag' ) );
 		}
 
 		if ( is_tax() ) {
 			$taxonomy = get_queried_object()->taxonomy ?? '';
-			return get_option( "swps_title_template_{$taxonomy}", '%%title%% %%sep%% %%sitename%%' );
+			return get_option( "swps_title_template_{$taxonomy}", self::default_title_template( $taxonomy ) );
 		}
 
 		if ( is_author() ) {
-			return get_option( 'swps_title_template_author', '%%author%% %%sep%% %%sitename%%' );
+			return get_option( 'swps_title_template_author', self::default_title_template( 'author' ) );
 		}
 
 		if ( is_post_type_archive() ) {
@@ -882,19 +912,19 @@ class SWPS_Search_Appearance {
 			if ( is_array( $post_type ) ) {
 				$post_type = reset( $post_type );
 			}
-			return get_option( "swps_title_template_{$post_type}_archive", '%%pt_plural%% %%sep%% %%sitename%%' );
+			return get_option( "swps_title_template_{$post_type}_archive", self::default_title_template( "{$post_type}_archive" ) );
 		}
 
 		if ( is_date() ) {
-			return get_option( 'swps_title_template_date', '%%title%% %%sep%% %%sitename%%' );
+			return get_option( 'swps_title_template_date', self::default_title_template( 'date' ) );
 		}
 
 		if ( is_search() ) {
-			return get_option( 'swps_title_template_search', 'Search: %%searchphrase%% %%sep%% %%sitename%%' );
+			return get_option( 'swps_title_template_search', self::default_title_template( 'search' ) );
 		}
 
 		if ( is_404() ) {
-			return get_option( 'swps_title_template_404', 'Page Not Found %%sep%% %%sitename%%' );
+			return get_option( 'swps_title_template_404', self::default_title_template( '404' ) );
 		}
 
 		return '';
