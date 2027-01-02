@@ -410,11 +410,9 @@ class SWPS_Backlinks {
 		}
 		$count = 0;
 
-		foreach ( $lines as $i => $line ) {
-			// Skip header rows (first non-URL row).
-			if ( 0 === $i && false === stripos( $line, 'http' ) ) {
-				continue;
-			}
+		foreach ( $lines as $line ) {
+			// Header rows ("Linking site", "source_url") are neither a URL nor a
+			// bare domain, so the checks below skip them.
 			$cols = str_getcsv( $line );
 			if ( empty( $cols ) ) {
 				continue;
