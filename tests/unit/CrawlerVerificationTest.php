@@ -58,6 +58,23 @@ class CrawlerVerificationTest extends TestCase {
 	// ip_in_ranges — invalid inputs (fail-open = false)
 	// -------------------------------------------------------------------------
 
+	public function test_ipv4_mapped_ipv6_matches_ipv4_range(): void {
+		$this->assertTrue( SWPS_Crawler_Verification::ip_in_ranges( '::ffff:66.249.66.1', array( '66.249.64.0/19' ) ) );
+		$this->assertTrue( SWPS_Crawler_Verification::ip_in_ranges( '::FFFF:66.249.66.1', array( '66.249.64.0/19' ) ) );
+		$this->assertFalse( SWPS_Crawler_Verification::ip_in_ranges( '::ffff:42.42.42.42', array( '66.249.64.0/19' ) ) );
+	}
+
+	public function test_ipv4_compatible_ipv6_is_not_unmapped(): void {
+		// Only ::ffff:a.b.c.d is an IPv4 client; ::a.b.c.d stays IPv6.
+		$this->assertFalse( SWPS_Crawler_Verification::ip_in_ranges( '::66.249.66.1', array( '66.249.64.0/19' ) ) );
+	}
+
+	public function test_classify_verified_for_ipv4_mapped_googlebot(): void {
+		$ranges = array( 'googlebot' => array( '66.249.64.0/19', '2001:4860:4801:10::/64' ) );
+		$this->assertSame( 'verified', SWPS_Crawler_Verification::classify_hit( 'googlebot', '::ffff:66.249.66.1', $ranges ) );
+		$this->assertSame( 'spoofed', SWPS_Crawler_Verification::classify_hit( 'googlebot', '::ffff:42.42.42.42', $ranges ) );
+	}
+
 	public function test_invalid_ip_returns_false(): void {
 		$this->assertFalse( SWPS_Crawler_Verification::ip_in_ranges( 'not-an-ip', array( '66.249.64.0/19' ) ) );
 	}

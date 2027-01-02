@@ -171,6 +171,12 @@ class SWPS_Crawler_Verification {
 			return false;
 		}
 
+		// A dual-stack server reports an IPv4 client as ::ffff:a.b.c.d. Compare
+		// it as the IPv4 address it is, or it never matches IPv4 ranges.
+		if ( 16 === strlen( $ip_long ) && 0 === strncmp( $ip_long, str_repeat( "\0", 10 ) . "\xff\xff", 12 ) ) {
+			$ip_long = substr( $ip_long, 12 );
+		}
+
 		$is_v6 = ( strlen( $ip_long ) === 16 );
 
 		foreach ( $cidrs as $cidr ) {
