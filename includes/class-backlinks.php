@@ -595,8 +595,13 @@ class SWPS_Backlinks {
 		}
 
 		foreach ( $m as $match ) {
-			$href = trim( $match[2] );
-			if ( '' === $href ) {
+			$href = html_entity_decode( trim( $match[2] ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			if ( 0 === strpos( $href, '//' ) ) {
+				$href = 'https:' . $href;
+			}
+			// The page is third-party: only a real web link counts, never
+			// javascript:, data: or other schemes that happen to parse a host.
+			if ( ! preg_match( '#^https?://#i', $href ) ) {
 				continue;
 			}
 			$href_host = $this->host_of( $href );
@@ -606,7 +611,7 @@ class SWPS_Backlinks {
 					$anchor = mb_substr( $anchor, 0, 200 );
 				}
 				return array(
-					'href'   => $href,
+					'href'   => esc_url_raw( $href ),
 					'anchor' => $anchor,
 				);
 			}

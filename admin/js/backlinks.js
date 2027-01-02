@@ -41,7 +41,7 @@
                 (row.notes ? '<div style="font-size:11px;color:var(--swps-text-muted);margin-top:2px">' + escapeHtml(row.notes) + '</div>' : '') +
             '</td>' +
             '<td><span style="font-size:12px">' + (row.anchor_text ? escapeHtml(row.anchor_text) : '<span style="color:var(--swps-text-faint)">—</span>') + '</span></td>' +
-            '<td>' + (row.target_url
+            '<td>' + (row.target_url && /^https?:\/\//i.test(row.target_url)
                 ? '<a href="' + escapeHtml(row.target_url) + '" target="_blank" rel="noopener" style="font-size:12px">' + escapeHtml(row.target_url.replace(/^https?:\/\/[^\/]+/, '') || row.target_url) + '</a>'
                 : '<span style="color:var(--swps-text-faint);font-size:12px">—</span>') + '</td>' +
             '<td style="font-size:12px;color:var(--swps-text-muted)">' + (row.first_seen ? row.first_seen.slice(0, 10) : '—') + '</td>' +
